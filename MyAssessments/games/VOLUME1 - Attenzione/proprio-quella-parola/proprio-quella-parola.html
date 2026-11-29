@@ -166,7 +166,8 @@
 <script>
 
 document.addEventListener('DOMContentLoaded', () => {
-    const DATA_URL = 'proprio-quella-parola.json';
+    const DEFAULT_JSON='';
+
     const SHUFFLE_ROUNDS = true; // false = round nell'ordine del file
     const MAX_BUTTONS = 15;      // deve coincidere con i .grid-button nell'HTML
 
@@ -405,13 +406,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function initGame() {
         try {
+            // Il file JSON può essere passato nell'URL con ?json=nomefile.json
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            const jsonFile = isSafe ? param : DEFAULT_JSON;
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            
             isGameLoading = true;
             stopElapsedTimer();
-
+            /*
             const response = await fetch(DATA_URL);
             if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
             const data = await response.json();
-
+            */
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');
                 return;
@@ -450,11 +464,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const showHelp = (e) => {
             if (isGameCompleted || isGameLoading || helpActive) return;
             helpActive = true;
-
             if (e && e.pointerId !== undefined) {
                 try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
             }
-
+            playSound('help');
             revealCount++;
             updateRevealDisplay();
             gridButtons.forEach(button => {
@@ -514,6 +527,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateMovesDisplay();
 
             if (buttons[index].value !== true) {
+                playSound('error');
                 button.classList.remove('error');
                 void button.offsetWidth;
                 button.classList.add('error');
@@ -550,28 +564,40 @@ document.addEventListener('DOMContentLoaded', () => {
                 revealBtn.disabled = true;
             }
 
-            if (typeof Checkmark !== 'undefined') {
-                try {
-                    await Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
-                } catch (err) {
-                    console.warn('Checkmark animation failed:', err);
+            try{
+                if (typeof Checkmark !== 'undefined') {
+                    try {
+
+                        if (justCompleted) {
+                            playSound('next_round');
+                        } else {
+                            playSound('correct');
+                        }
+
+                        await Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
+                    } catch (err) {
+                        console.warn('Checkmark animation failed:', err);
+                    }
+            
+                    if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
+                        try {
+                            playSound('wow');
+                            await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
+                            await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                            await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
+                        } catch (err) {
+                            console.warn('Confetti animation failed:', err);
+                        }
+                    }
                 }
             }
-
+            finally{
             if (justCompleted && roundIndex === roundAtClick) {
                 setButtonState(isLastRound ? 'done' : 'next');
                 revealBtn.disabled = false;
             }
-
-            if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
-                try {
-                    await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
-                    await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
-                    await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
-                } catch (err) {
-                    console.warn('Confetti animation failed:', err);
-                }
-            }
+        }
+          
         });
     });
 

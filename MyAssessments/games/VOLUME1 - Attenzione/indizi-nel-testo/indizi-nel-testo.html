@@ -69,9 +69,41 @@
                  0px 1px 1px rgba(0, 0, 0, 0.5);
         }
 
-        /* L'altezza del brano si adatta alla sua lunghezza (vedi showPassage): niente scorrimento interno */
+        /* Il brano è un <div> (non una textarea) così si possono evidenziare le parole-indizio.
+           L'altezza si adatta da sola al contenuto. */
         #passage-text {
-            overflow: hidden;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            line-height: 1.5;
+        }
+
+        /* Etichette sopra le due caselle: spiegano a cosa serve ciascuna */
+        .box-label {
+            display: block;
+            text-align: center;
+            margin: 0 0 16px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000,
+                 0px 1px 1px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Parola-indizio evidenziata nel brano mentre si tiene premuto Help */
+        #passage-text mark.clue {
+            background-color: #4caf50;
+            color: #ffffff;
+            border-radius: 6px;
+            padding: 0;                       /* nessun padding: non sposta il testo */
+            /* Il riquadro verde e l'anello bianco sono solo "disegnati" con ombre:
+               non occupano spazio, quindi il testo non si sposta */
+            box-shadow:
+                0 0 0 3px #4caf50,            /* margine verde attorno alla parola */
+                0 0 0 5px #ffffff;            /* anello bianco esterno */
         }
 
         /* Parola sbagliata: la casella trema e diventa rossa per un istante */
@@ -114,48 +146,6 @@
             #game-stats { gap: 12px; font-size: 0.95rem; padding: 9px 14px; }
             #instruction-banner { border-radius: 18px; font-size: 0.95rem; padding: 12px 16px; }
             #game-area { min-height: 260px; padding: 16px; }
-        }
-
-        /* =========================================
-            BOTTONI-INDIZIO (mostrano la soluzione mentre si tiene premuto Help)
-        ========================================= */
-
-        .cool-btn-2 {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            padding: 12px 28px;
-            font-size: 1rem;
-            font-weight: 600;
-            color: #ffffff;
-            background-color: #4f46e5;
-            border: 2px solid var(--border);
-            border-radius: 99px;
-            cursor: pointer;
-            box-shadow: var(--shadow-lg);
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(0);
-            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-            text-decoration: none;
-            pointer-events: none;
-            text-shadow:
-                -1px -1px 0 #000,
-                 1px -1px 0 #000,
-                -1px  1px 0 #000,
-                 1px  1px 0 #000,
-                 0px 1px 1px rgba(0, 0, 0, 0.5);
-        }
-
-        .game-buttons-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 12px;
-            margin: 0;
-            width: 100%;
-            flex-wrap: wrap;
         }
 
         /* =========================================
@@ -254,20 +244,15 @@
         </button>
     </div>
 
-    <!-- GAME AREA: brano da leggere, indizi e casella di risposta -->
+    <!-- GAME AREA: brano da leggere (con gli indizi evidenziati) e casella di risposta -->
     <div id="game-area">
         <div id="passage-container">
-            <textarea id="passage-text" readonly rows="5" aria-label="Testo da leggere"></textarea>
-        </div>
-
-        <!-- 3 bottoni-indizio (mostrano la soluzione mentre si tiene premuto Help) -->
-        <div class="game-buttons-container">
-            <button type="button" class="cool-btn-2" data-index="0" tabindex="-1">Primo Indizio</button>
-            <button type="button" class="cool-btn-2" data-index="1" tabindex="-1">Secondo Indizio</button>
-            <button type="button" class="cool-btn-2" data-index="2" tabindex="-1">Terzo Indizio</button>
+            <span class="box-label" id="passage-label">Testo da leggere</span>
+            <div id="passage-text" role="region" aria-labelledby="passage-label"></div>
         </div>
 
         <div id="answer-container">
+            <label class="box-label" for="text-area">Scrivi qui le parole che trovi</label>
             <textarea id="text-area" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" rows="5"></textarea>
         </div>
     </div>
@@ -308,7 +293,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // =========================================
     // IMPOSTAZIONI
     // =========================================
-    const DATA_URL = 'indizi-nel-testo.json';
+    const DATA_URL = 'set-1.json';
+    const DEFAULT_JSON='';
+
     const SHUFFLE_ROUNDS = true;      // false = round nell'ordine del file
     const BLOCK_PASTE = false;        // true: impedisce di incollare testo nella textarea
     const STRICT_MODE = true;         // true: una parola completata che non è una soluzione fa tremare la casella
@@ -334,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let revealCount = 0;
     let currentCategoryTitle = '';
     let currentExercise = null;
-    let originalButtonTexts = [];
+    let currentPassage = '';       // brano del round corrente (normalizzato)
     let solutions = [];
     let solutionTokens = [];       // ogni soluzione come lista di parole normalizzate
     let expectedWords = [];        // tutte le parole attese (somma delle soluzioni)
@@ -345,7 +332,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let helpActive = false;
     let pressStartedInHelpMode = false; // la pressione sul tasto è iniziata come "aiuto"?
     let isAnimatingCheckmark = false;
-    let resizeTimer = null;
 
     // =========================================
     // ELEMENTI (letti una sola volta)
@@ -356,7 +342,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const revealBtn = document.getElementById('reveal-btn');
     const textArea = document.getElementById('text-area');
     const passageArea = document.getElementById('passage-text');
-    const helpButtons = document.querySelectorAll('.cool-btn-2');
     const movesValueEl = document.getElementById('moves-value');
     const revealsValueEl = document.getElementById('reveals-value');
     const wordCountEl = document.getElementById('word-count');
@@ -377,25 +362,69 @@ document.addEventListener('DOMContentLoaded', () => {
         progressBarTitle, gameTitle, actionControls
     ];
 
-    originalButtonTexts = Array.from(helpButtons).map(btn => btn.textContent);
+    // =========================================
+    // BRANO DA LEGGERE (con indizi evidenziati)
+    // =========================================
 
-    // =========================================
-    // BRANO DA LEGGERE
-    // =========================================
-    // L'altezza si adatta alla lunghezza del brano, così non serve scorrere dentro una casella piccola
-    function fitPassageHeight() {
+    // Trova nel brano dove compaiono le soluzioni.
+    // Il confronto usa le stesse regole del gioco (maiuscole, accenti, punteggiatura ignorati),
+    // quindi "è" nel brano combacia con "e" nella soluzione se IGNORE_ACCENTS è true.
+    // Restituisce intervalli {start, end} non sovrapposti, in ordine.
+    function findClueRanges(text) {
+        const tokens = [];
+        for (const m of text.matchAll(TOKEN_RE)) {
+            tokens.push({ word: foldToken(m[0]), start: m.index, end: m.index + m[0].length });
+        }
+
+        const ranges = [];
+        solutionTokens.forEach(st => {
+            const len = st.length;
+            for (let i = 0; i + len <= tokens.length; i++) {
+                let match = true;
+                for (let k = 0; k < len; k++) {
+                    if (tokens[i + k].word !== st[k]) { match = false; break; }
+                }
+                if (match) ranges.push({ start: tokens[i].start, end: tokens[i + len - 1].end });
+            }
+        });
+
+        // Unisce gli intervalli che si toccano o si sovrappongono
+        ranges.sort((a, b) => a.start - b.start);
+        const merged = [];
+        ranges.forEach(r => {
+            const last = merged[merged.length - 1];
+            if (last && r.start <= last.end) last.end = Math.max(last.end, r.end);
+            else merged.push({ ...r });
+        });
+        return merged;
+    }
+
+    // Disegna il brano; con highlight = true evidenzia le parole-indizio.
+    // Si costruiscono nodi DOM (niente innerHTML), quindi il testo del JSON non può iniettare HTML.
+    function renderPassage(highlight) {
         if (!passageArea) return;
-        passageArea.style.height = 'auto';
-        const contentHeight = passageArea.scrollHeight;
-        if (!contentHeight) return;   // casella nascosta (es. schermata finale): non si tocca
-        const borders = passageArea.offsetHeight - passageArea.clientHeight;
-        passageArea.style.height = (contentHeight + borders) + 'px';
+        passageArea.textContent = '';
+        const ranges = highlight ? findClueRanges(currentPassage) : [];
+
+        let pos = 0;
+        ranges.forEach(r => {
+            if (r.start > pos) {
+                passageArea.appendChild(document.createTextNode(currentPassage.slice(pos, r.start)));
+            }
+            const mark = document.createElement('mark');
+            mark.className = 'clue';
+            mark.textContent = currentPassage.slice(r.start, r.end);
+            passageArea.appendChild(mark);
+            pos = r.end;
+        });
+        if (pos < currentPassage.length) {
+            passageArea.appendChild(document.createTextNode(currentPassage.slice(pos)));
+        }
     }
 
     function showPassage(text) {
-        if (!passageArea) return;
-        passageArea.value = typeof text === 'string' ? text : '';
-        fitPassageHeight();
+        currentPassage = typeof text === 'string' ? text.normalize('NFC') : '';
+        renderPassage(false);
     }
 
     // =========================================
@@ -448,9 +477,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (!Array.isArray(exercise.solutions) || exercise.solutions.length === 0) {
             return 'manca "solutions" (lista di soluzioni non vuota)';
-        }
-        if (exercise.solutions.length > helpButtons.length) {
-            return `ci sono ${exercise.solutions.length} soluzioni, ma i bottoni-indizio sono solo ${helpButtons.length}`;
         }
         if (!exercise.solutions.every(s => typeof s === 'string' && tokenize(s).length > 0)) {
             return 'ogni soluzione deve essere un testo con almeno una parola';
@@ -616,6 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function shakeTextArea() {
+        playSound('error');
         textArea.classList.remove('error');
         void textArea.offsetWidth;
         textArea.classList.add('error');
@@ -623,32 +650,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // =========================================
-    // AIUTO
+    // AIUTO: evidenzia gli indizi dentro il brano finché si tiene premuto Help
     // =========================================
     function showHelp() {
         if (isGameCompleted || !isGameReady) return;
+        playSound('help');
         revealCount++;
         updateRevealDisplay();
-
-        helpButtons.forEach((btn, index) => {
-            if (solutions[index] !== undefined) {
-                btn.textContent = solutions[index];
-                btn.style.backgroundColor = '#4caf50';
-                btn.style.color = '#ffffff';
-                btn.classList.add('help-active');
-            }
-        });
+        renderPassage(true);
     }
 
     function hideHelp() {
-        helpButtons.forEach((btn, index) => {
-            if (originalButtonTexts[index] !== undefined) {
-                btn.textContent = originalButtonTexts[index];
-            }
-            btn.style.backgroundColor = '';
-            btn.style.color = '';
-            btn.classList.remove('help-active');
-        });
+        renderPassage(false);
     }
 
     // =========================================
@@ -657,7 +670,14 @@ document.addEventListener('DOMContentLoaded', () => {
     async function playAnimations(showCheckmark, isFinal) {
         if (showCheckmark && typeof Checkmark !== 'undefined' && !isAnimatingCheckmark) {
             isAnimatingCheckmark = true;
+            const justCompleted = totalCorrectItems > 0 && foundCorrectCount === totalCorrectItems;
             try {
+                if ( justCompleted){
+                    playSound('next_round');
+                }
+                else {
+                    playSound('correct');
+                }
                 await Checkmark.show({ element: textArea, size: 48, rise: 70, duration: 1600 });
             } catch (err) {
                 console.warn('Checkmark animation failed:', err);
@@ -668,6 +688,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isFinal && typeof Confetti !== 'undefined') {
             try {
+                playSound('wow');
                 await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
                 await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
                 await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -700,12 +721,7 @@ document.addEventListener('DOMContentLoaded', () => {
         revealCount = 0;
         helpActive = false;
 
-        hideHelp();
-        // I bottoni-indizio senza soluzione (esercizi con meno di 3 soluzioni) non si mostrano
-        helpButtons.forEach((btn, i) => {
-            btn.style.display = (solutions[i] !== undefined) ? '' : 'none';
-        });
-
+        // Mostra il nuovo brano senza evidenziazioni
         showPassage(currentExercise.text);
         updateRoundDisplay();
         updateMovesDisplay();
@@ -725,13 +741,27 @@ document.addEventListener('DOMContentLoaded', () => {
     // =========================================
     async function initGame() {
         try {
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            const jsonFile = isSafe ? param : DEFAULT_JSON;
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
             isGameReady = false;
             stopElapsedTimer();
 
+            /*
             const response = await fetch(DATA_URL);
             if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-
             const data = await response.json();
+            */
+
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');
                 return;
@@ -763,23 +793,11 @@ document.addEventListener('DOMContentLoaded', () => {
             loadRound(0);
 
             document.body.classList.add('loaded');
-
-            // Ora che la pagina è visibile (e i font sono caricati) si ricalcola l'altezza del brano
-            fitPassageHeight();
-            if (document.fonts && document.fonts.ready) {
-                document.fonts.ready.then(fitPassageHeight);
-            }
         } catch (err) {
             console.error(`Could not load ${DATA_URL}:`, err);
             showLoadError('Errore nel caricamento del gioco.');
         }
     }
-
-    // Rotazione / ridimensionamento: il brano va a capo in modo diverso, quindi si ricalcola l'altezza
-    window.addEventListener('resize', () => {
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(fitPassageHeight, 150);
-    });
 
     // =========================================
     // PULSANTE HELP (tieni premuto) / PROSSIMO ROUND
@@ -912,5 +930,4 @@ document.addEventListener('DOMContentLoaded', () => {
     </script>
 
 </body>
-
 </html>

@@ -321,7 +321,7 @@
     <script>
 
     document.addEventListener('DOMContentLoaded', () => {
-        const DATA_URL = 'il-bersaglio-che-ritorna.json';
+        const DEFAULT_JSON='';
         const FALLBACK_ROW_COUNT = 4;
         const SHUFFLE_ROUNDS = true;
 
@@ -512,6 +512,7 @@
             if (movesValueEl) movesValueEl.textContent = moveCount;
 
             if (wordObj.value !== true) {
+                playSound('error');
                 button.classList.remove('error');
                 void button.offsetWidth;
                 button.classList.add('error');
@@ -553,6 +554,14 @@
 
             if (typeof Checkmark !== 'undefined') {
                 try {
+                    
+                    if ( justCompleted){
+                        playSound('next_round');
+                     }
+                     else {
+                        playSound('correct');
+                     }
+
                     await Checkmark.show({ element: button, size: 36, rise: 50, duration: 1400 });
                 } catch (err) {
                     console.warn('Checkmark animation failed:', err);
@@ -561,6 +570,7 @@
 
             if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
                 try {
+                    playSound('wow');
                     await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
                     await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
                     await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -630,13 +640,24 @@
 
         async function initGame() {
             try {
+                const param = new URLSearchParams(window.location.search).get('json');
+                const isSafe = param
+                    && /^[\w\-./]+\.json$/i.test(param)
+                    && !param.includes('..')
+                    && !param.includes('//')
+                    && !param.startsWith('/');
+                const jsonFile = isSafe ? param : DEFAULT_JSON;
+                const response = await fetch(jsonFile);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+
                 isGameReady = false;
                 stopElapsedTimer();
-
+                /*
                 const response = await fetch(DATA_URL);
                 if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-
                 const data = await response.json();
+                */
                 categories = (Array.isArray(data.categories) ? data.categories : []).filter(isValidRound);
 
                 if (categories.length === 0) {
@@ -673,6 +694,8 @@
                     try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
                 }
 
+                playSound('help');
+                
                 revealCount++;
                 if (revealsValueEl) revealsValueEl.textContent = revealCount;
 

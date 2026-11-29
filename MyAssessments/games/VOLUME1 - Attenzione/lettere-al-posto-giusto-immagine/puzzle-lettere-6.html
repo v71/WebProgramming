@@ -804,6 +804,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function playCheckmark(element) {
         if (typeof Checkmark === 'undefined') return;
         try {
+            if (wordCompleted){
+                playSound('next_round');
+            }
+            else {
+                playSound('correct');
+            }
             Promise.resolve(Checkmark.show({ element, size: 48, rise: 70, duration: 1600 }))
                 .catch(err => console.warn('Checkmark animation failed:', err));
         } catch (err) {
@@ -830,6 +836,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         try {
+            playSound('wow');
             await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -875,11 +882,17 @@ document.addEventListener('DOMContentLoaded', () => {
         slot.classList.add('filled');
 
         registerMove();
-        if (isCorrect) playCheckmark(slot);
+        if (isCorrect) {
+            playCheckmark(slot);
+        }
+        else{
+            playSound('error');
+        }
     }
 
     function removeFromSlot(slot) {
         if (wordCompleted) return;
+        playSound('click');
         const slotCard = slot.querySelector('.card');
         if (!slotCard) return;
         const source = slotCard.sourceCard;
@@ -1019,6 +1032,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function showReveal() {
         if (buttonMode !== 'help' || isRevealing || wordCompleted) return;
         isRevealing = true;
+
+        playSound('help');
 
         revealCount++;
         updateRevealsDisplay();

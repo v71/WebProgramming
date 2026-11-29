@@ -279,7 +279,7 @@
 
 <body>
 
-    <h1 id="game-title">Il ciclo dell'acqua</h1>
+    <h1 id="game-title">Caricamento…</h1>
 
     <div id="game-stats">
         <span>Round: <strong id="round-value">1 / 1</strong></span>
@@ -332,6 +332,32 @@
 <script>
 
 document.addEventListener('DOMContentLoaded', () => {
+
+    /* =========================================================
+       CONFIG
+       ========================================================= */
+
+    // File JSON con i dati, passato dall'URL: riempi-i-vuoti.html?json=set-1.1.json
+    // Il percorso è relativo a questo file HTML. Se manca il parametro, usa il valore di default.
+    // Struttura: { "rounds": [ { "title", "text", "distractors" }, ... ] }
+    // (è accettato anche un array semplice di round)
+    const DEFAULT_JSON = '';
+
+    const DATA_URL = (function resolveDataUrl() {
+        const param = new URLSearchParams(window.location.search).get('json');
+        if (!param) return DEFAULT_JSON;
+        try {
+            // Sicurezza: accetta solo file .json della stessa origine (niente siti esterni)
+            const url = new URL(param, window.location.href);
+            if (url.origin !== window.location.origin || !/\.json$/i.test(url.pathname)) {
+                console.warn('Parametro "json" non valido, uso il file di default:', param);
+                return DEFAULT_JSON;
+            }
+            return url.href;
+        } catch (_) {
+            return DEFAULT_JSON;
+        }
+    })();
 
     const DD_FONT_SCALE = 0.85;
     const SHAKE_MS = 200;
@@ -390,6 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
        GAME STATE
        ========================================================= */
 
+    let GAME_ROUNDS = [];          // caricato da DATA_URL
     let rounds = [];
     let roundIndex = 0;
     let results = [];
@@ -409,40 +436,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let lockUntil = 0;
 
     /* =========================================================
-       GAME DATA
+       DATA LOADING
        ========================================================= */
 
-    const GAME_ROUNDS = [
-        {
-            title: "Il ciclo dell'acqua",
-            text:
-                "L'acqua si muove di continuo intorno al nostro pianeta in un percorso chiamato {ciclo dell'acqua}. " +
-                "Il calore del {sole} scalda oceani e laghi e trasforma l'acqua liquida in vapore invisibile: questo processo si chiama {evaporazione}. " +
-                "Salendo, il vapore incontra aria più fredda e si trasforma di nuovo in minuscole goccioline che si riuniscono a formare le {nuvole}. " +
-                "Questo passaggio si chiama {condensazione}. " +
-                "Quando le goccioline diventano troppo pesanti, cadono al suolo come {precipitazioni}, ad esempio pioggia, neve o grandine. " +
-                "Una parte dell'acqua scorre sul terreno come {ruscellamento} e confluisce nei fiumi, che la riportano al {mare}, dove il ciclo ricomincia.",
-
-            distractors: [
-                "erosione",
-                "ghiacciaio"
-            ]
-        },
-
-        {
-            title: "La fotosintesi clorofilliana",
-            text:
-                "Le piante producono il proprio nutrimento attraverso un processo chiamato {fotosintesi}. " +
-                "Le foglie catturano la luce del {sole} grazie alla clorofilla. " +
-                "Dalle radici assorbono l'acqua, mentre dall'aria prendono l'anidride {carbonica}. " +
-                "Come risultato, rilasciano nell'atmosfera l'ossigeno che tutti noi {respiriamo}.",
-
-            distractors: [
-                "azoto",
-                "radice"
-            ]
-        }
-    ];
+    async function loadGameData() {
+        const res = await fetch(DATA_URL, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status} su ${DATA_URL}`);
+        const data = await res.json();
+        return Array.isArray(data) ? data : (Array.isArray(data.rounds) ? data.rounds : []);
+    }
 
     function parseRound(round) {
         if (!round || typeof round.text !== 'string') return null;
@@ -578,6 +580,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e && e.pointerId && revealBtn) {
             try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
         }
+
+        playSound('help');
 
         revealCount++;
         updateRevealsDisplay();
@@ -729,6 +733,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function playConfetti() {
         if (typeof Confetti === 'undefined') return;
         try {
+            playSound('wow');
             await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -750,6 +755,7 @@ document.addEventListener('DOMContentLoaded', () => {
         addMove();
 
         if (!isCorrect) {
+            playSound('error');
             ddMisses++;
             targetBlank.classList.remove('dd-shake', 'dd-error');
             targetBlank.classList.add('dd-error');
@@ -776,14 +782,16 @@ document.addEventListener('DOMContentLoaded', () => {
             if (ddCurrent) ddCurrent.classList.remove('dd-current');
             ddCurrent = null;
             ddFinish();
+            playSound('next_round');
         } else {
+            playSound('correct');
             ddNextBlank();
         }
 
         playCheckmark(targetBlank);
 
         const isLastRound = roundIndex >= rounds.length - 1;
-        if (completed && isLastRound) waitForProgressBar().then(playConfetti);
+        if (completed && isLastRound) playConfetti();
     }
 
     /* =========================================================
@@ -966,9 +974,20 @@ document.addEventListener('DOMContentLoaded', () => {
        INITIALIZATION
        ========================================================= */
 
-    function initGame() {
+    async function initGame() {
         if (summaryScreen) summaryScreen.style.display = 'none';
         hiddenOnSummary.forEach(el => { if (el) el.style.display = ''; });
+
+        try {
+            GAME_ROUNDS = await loadGameData();
+        } catch (err) {
+            console.error('Impossibile caricare i dati:', err);
+            if (gameTitle) gameTitle.textContent = 'Impossibile caricare le parole.';
+            setInstruction('Impossibile caricare i paragrafi.');
+            if (revealBtn) revealBtn.disabled = true;
+            document.body.classList.add('loaded');
+            return;
+        }
 
         const playable = GAME_ROUNDS.map(parseRound).filter(Boolean);
         if (playable.length < GAME_ROUNDS.length) {
@@ -976,6 +995,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (playable.length === 0) {
+            if (gameTitle) gameTitle.textContent = '';
             setInstruction('Nessun paragrafo disponibile.');
             if (revealBtn) revealBtn.disabled = true;
             document.body.classList.add('loaded');

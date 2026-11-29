@@ -299,7 +299,8 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        const DATA_URL = 'due-compiti-nello-stesso-testo.json';
+
+        const DEFAULT_JSON='';
         const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
 
         let categories = [];           // tutti i round (solo quelli validi, già preparati)
@@ -715,16 +716,29 @@
 
         async function initGame() {
             try {
+
+                const param = new URLSearchParams(window.location.search).get('json');
+                const isSafe = param
+                    && /^[\w\-./]+\.json$/i.test(param)
+                    && !param.includes('..')
+                    && !param.includes('//')
+                    && !param.startsWith('/');
+                const jsonFile = isSafe ? param : DEFAULT_JSON;
+                const response = await fetch(jsonFile);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+
                 isGameLoading = true;
                 stopElapsedTimer();
-
+                
+                /*
                 const response = await fetch(DATA_URL);
                 if (!response.ok) {
                     throw new Error(`HTTP Error! Status: ${response.status}`);
                 }
-
                 const data = await response.json();
-
+                */
+                
                 // Solo round con un testo e almeno un bersaglio nel testo (altrimenti non si completerebbero mai)
                 categories = (Array.isArray(data.categories) ? data.categories : [])
                     .map(prepareRound)

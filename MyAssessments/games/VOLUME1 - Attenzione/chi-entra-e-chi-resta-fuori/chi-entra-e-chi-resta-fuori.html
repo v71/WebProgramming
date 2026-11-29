@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>La riga fuoriposto</title>
+    <title>Chi entra e chi resta</title>
 
-     <!-- 1. Includi qui il file esterno condiviso -->
+    <!-- 1. Includi qui il file esterno condiviso -->
     <script src="../../js/checkmark.js"></script>
     <script src="../../js/celebrazion.js"></script>
-       <!-- SOUNDS -->
+    <!-- SOUNDS -->
     <script src="../../js/sound.js"></script>
-     
+
+    <!-- Main CSS File -->
     <link href="../stylesheet.css" rel="stylesheet">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
@@ -20,31 +21,40 @@
         .button-grid {
             width: 100%;
             display: grid;
-            grid-template-columns: repeat(2, 1fr);   /* 2 colonne */
-            grid-template-rows: repeat(3, 1fr);      /* 3 righe: 6 bottoni */
-            gap: 14px;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 10px; /* Reduced gap between buttons */
         }
 
-        .grid-button {
-            min-height: 60px;   /* le righe corte non schiacciano il bottone */
-            font-size: 1.0rem;
+       .grid-button {
+            min-height: 60px;
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            background: var(--default-btn);
+            color: var(--text);
+            font-family: Arial, sans-serif;
+            font-size: 1.4rem;
+            font-weight: 400;
+            cursor: pointer;
+            /* Aggiungi opacity e background alla transizione generale */
+            transition:
+                background 0.3s ease,
+                border-color 0.3s ease,
+                transform 0.3s ease,
+                opacity 0.4s ease; 
         }
 
-        /* Schermi piccoli: una colonna sola (6 righe), così le righe di testo hanno spazio per andare a capo */
-        @media (max-width: 700px) {
-            .button-grid {
-                grid-template-columns: 1fr;
-                grid-template-rows: repeat(6, 1fr);
-                gap: 10px;
-            }
+
+        @media (max-width: 700px) { .button-grid { gap: 10px; }
             .grid-button {
-                font-size: 1.1rem;
+                min-height: 60px;
+                font-size: 1rem;
             }
         }
 
     </style>
 
-<style>
+    <style>
 
         .cool-btn {
             display: inline-flex;
@@ -108,29 +118,27 @@
             transition: none !important;
         }
 
-</style>
+    </style>
 
 </head>
 
 <body>
 
     <!-- TITLE -->
-
     <h1 id="game-title">
-        La riga fuoriposto
+        titolo gioco
     </h1>
 
     <!-- COUNTERS -->
     <div id="game-stats">
         <span>Round: <strong id="round-value">1 / 1</strong></span>
-        <span>Parole Trovate: <strong id="word-count">0</strong></span>
+        <span>Parole Corrette: <strong id="word-count">0</strong></span>
         <span>Tempo: <strong id="time-value">0s</strong></span>
         <span>Mosse: <strong id="moves-value">0</strong></span>
         <span>Aiuti: <strong id="reveals-value">0</strong></span>
     </div>
 
     <!-- INFORMATION / INSTRUCTION BOX -->
-
     <div id="instruction-banner">
        Instruzion banner.
     </div>
@@ -141,7 +149,7 @@
             <span class="btn-text">Clicca qui per avere un aiuto!</span>
         </button>
     </div>
-    
+
     <!-- EMPTY GAME AREA -->
     <div id="game-area">
         <div class="button-grid">
@@ -151,6 +159,12 @@
             <button class="grid-button" data-index="3"></button>
             <button class="grid-button" data-index="4"></button>
             <button class="grid-button" data-index="5"></button>
+            <button class="grid-button" data-index="6"></button>
+            <button class="grid-button" data-index="7"></button>
+            <button class="grid-button" data-index="8"></button>
+            <button class="grid-button" data-index="9"></button>
+            <button class="grid-button" data-index="10"></button>
+            <button class="grid-button" data-index="11"></button>
         </div>
     </div>
 
@@ -186,24 +200,23 @@
 <script>
 
 document.addEventListener('DOMContentLoaded', () => {
-    const DATA_URL = 'la-riga-fuoriposto.json';
-    const SHUFFLE_ROUNDS = true; // false = round nell'ordine del file
+    const DEFAULT_JSON = '';
+    const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
 
     // --- Stato ---
-    let categories = [];          // tutti i round (solo quelli validi)
-    let roundIndex = 0;           // round corrente
-    let results = [];             // risultato di ogni round completato
-    let roundButtonsData = [];    // dati dei bottoni del round corrente
+    let categories = [];           // tutti i round
+    let roundIndex = 0;            // round corrente
+    let results = [];              // risultato di ogni round completato
+    let buttons = [];
     let elapsedSeconds = 0;
     let elapsedTimerInterval = null;
     let totalCorrectItems = 0;
     let foundCorrectCount = 0;
-    let isGameCompleted = false;  // true = round corrente completato
+    let isGameCompleted = false;   // true = round corrente completato
     let isGameLoading = true;
     let moveCount = 0;
     let revealCount = 0;
     let currentCategoryTitle = '';
-    let helpActive = false;
     let pressStartedInHelpMode = false; // la pressione sul tasto è iniziata come "aiuto"?
 
     // --- Elementi ---
@@ -215,7 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const movesValueEl = document.getElementById('moves-value');
     const revealsValueEl = document.getElementById('reveals-value');
     const wordCountEl = document.getElementById('word-count');
-    const roundValueEl = document.getElementById('round-value');
+    const roundValueEl = document.getElementById('round-value'); // può essere null
     const progressBarFill = document.getElementById('progress-bar-fill');
     const instructionBanner = document.getElementById('instruction-banner');
     const timeValueEl = document.getElementById('time-value');
@@ -227,6 +240,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const progressBarTitle = document.getElementById('progress-title');
     const btnIcon = document.getElementById('btn-icon');
 
+    // Elementi nascosti durante il riepilogo
     const gameElements = [
         gameArea, gameStats, instructionBanner, progressBar,
         progressBarTitle, gameTitle, actionControls
@@ -262,17 +276,17 @@ document.addEventListener('DOMContentLoaded', () => {
         btnIcon.classList.remove(...BUTTON_ICONS);
         btnIcon.classList.add(iconClass);
     }
-   
+
     // help = in gioco, next = round completato, done = ultimo round completato
     function setButtonState(mode) {
-        const texts = {
+        const states = {
             help: { icon: 'fa-lightbulb-o', text: 'Clicca qui per avere un aiuto!' },
             next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
-            done: { icon: 'fa-check', text: 'Fatto' }
+            done: { icon: 'fa-check',       text: 'Fatto' }
         };
-        setButtonIcon(texts[mode].icon);
+        setButtonIcon(states[mode].icon);
         const textEl = revealBtn && revealBtn.querySelector('.btn-text');
-        if (textEl) textEl.textContent = texts[mode].text;
+        if (textEl) textEl.textContent = states[mode].text;
     }
 
     function setGameVisible(visible) {
@@ -353,8 +367,8 @@ document.addEventListener('DOMContentLoaded', () => {
         gridButtons.forEach(button => {
             const index = Number(button.dataset.index);
             button.classList.remove('selected', 'error', 'help-correct');
-            if (roundButtonsData[index]) {
-                button.textContent = roundButtonsData[index].label;
+            if (buttons[index]) {
+                button.textContent = buttons[index].label;
                 button.disabled = false;
                 button.style.visibility = '';
             } else {
@@ -399,22 +413,20 @@ document.addEventListener('DOMContentLoaded', () => {
         roundIndex = index;
         const category = categories[roundIndex];
 
-        roundButtonsData = category.buttons.map(b => ({ ...b }));
+        buttons = [...category.buttons];
         currentCategoryTitle = category.instruction || `Round ${roundIndex + 1}`;
-        totalCorrectItems = roundButtonsData.filter(b => b.value === true).length;
+        totalCorrectItems = buttons.filter(b => b.value === true).length;
 
         isGameCompleted = false;
         moveCount = 0;
         revealCount = 0;
         foundCorrectCount = 0;
 
-        revealBtn.disabled = false;
-
         updateRoundDisplay();
         updateMovesDisplay();
         updateRevealDisplay();
         updateWordCountDisplay();
-        setOverallProgress(roundIndex);
+        setOverallProgress(roundIndex);   // la barra mostra i round già completati
         updateGridUI(currentCategoryTitle);
         setButtonState('help');
         startElapsedTimer();
@@ -423,12 +435,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Inizializzazione ---
     async function initGame() {
         try {
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            const jsonFile = isSafe ? param : DEFAULT_JSON;
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
             isGameLoading = true;
             stopElapsedTimer();
 
+            /*
             const response = await fetch(DATA_URL);
             if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
             const data = await response.json();
+            */
 
             categories = (Array.isArray(data.categories) ? data.categories : []).filter(isValidRound);
 
@@ -445,10 +471,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             results = [];
-            if (data.title) {
-                document.title = data.title;
-                if (gameTitle) gameTitle.textContent = data.title;
-            }
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
             loadRound(0);
 
             document.body.classList.add('loaded');
@@ -459,9 +482,29 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- Gestione del Pulsante Help ---
+    // --- Pulsante Help (tieni premuto) ---
     if (revealBtn) {
-        const showHelp = (e) => {
+        const showHelp = () => {
+            if (isGameCompleted || isGameLoading) return;
+            playSound('help');
+            revealCount++;
+            updateRevealDisplay();
+            gridButtons.forEach(button => {
+                const index = Number(button.dataset.index);
+                // solo i bottoni corretti non ancora trovati
+                if (buttons[index] && buttons[index].value === true && !button.disabled) {
+                    button.classList.add('help-correct');
+                }
+            });
+        };
+
+        const hideHelp = () => {
+            gridButtons.forEach(button => button.classList.remove('help-correct'));
+        };
+
+        // Pointer events: gestiscono mouse, touch e penna senza doppi conteggi
+        let helpActive = false;
+        const startHelp = (e) => {
             // Con il mouse conta solo il tasto sinistro (non destro / centrale)
             if (e && e.pointerType === 'mouse' && e.button !== 0) return;
 
@@ -469,50 +512,29 @@ document.addEventListener('DOMContentLoaded', () => {
             // (succede se il round si completa mentre il tasto è ancora premuto)
             pressStartedInHelpMode = !isGameCompleted;
 
-            if (isGameCompleted || isGameLoading || helpActive) return;
+            if (helpActive) return;
             helpActive = true;
-
-            // Cattura il puntatore per evitare perdite di eventi su mobile
-            if (e && e.pointerId !== undefined) {
-                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
-            }
-
-            revealCount++;
-            updateRevealDisplay();
-            gridButtons.forEach(button => {
-                const index = Number(button.dataset.index);
-                // solo i bottoni corretti non ancora trovati
-                if (roundButtonsData[index] && roundButtonsData[index].value === true && !button.disabled) {
-                    button.classList.add('help-correct');
-                }
-            });
+            showHelp();
         };
-
-        const hideHelp = (e) => {
-            if (!helpActive) return;
+        const endHelp = () => {
             helpActive = false;
-
-            if (e && e.pointerId !== undefined) {
-                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
-            }
-
-            gridButtons.forEach(button => button.classList.remove('help-correct'));
+            hideHelp();
         };
 
-        revealBtn.addEventListener('pointerdown', showHelp);
-        revealBtn.addEventListener('pointerup', hideHelp);
-        revealBtn.addEventListener('pointerleave', hideHelp);
-        revealBtn.addEventListener('pointercancel', hideHelp);
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
         revealBtn.addEventListener('contextmenu', e => e.preventDefault()); // long-press su mobile
 
         // Tastiera (Spazio / Invio)
         revealBtn.addEventListener('keydown', (e) => {
-            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) showHelp(e);
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp();
         });
         revealBtn.addEventListener('keyup', (e) => {
-            if (e.key === ' ' || e.key === 'Enter') hideHelp(e);
+            if (e.key === ' ' || e.key === 'Enter') endHelp();
         });
-        revealBtn.addEventListener('blur', hideHelp);
+        revealBtn.addEventListener('blur', endHelp);
 
         // A round completato il tasto porta al round successivo, o al riepilogo se era l'ultimo
         revealBtn.addEventListener('click', () => {
@@ -532,13 +554,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (isGameCompleted || isGameLoading) return;
 
             const index = Number(button.dataset.index);
-            const buttonData = roundButtonsData[index];
-            if (!buttonData || button.disabled) return;
+            if (!buttons[index] || button.disabled) return;
 
             moveCount++;
             updateMovesDisplay();
 
-            if (buttonData.value !== true) {
+            if (buttons[index].value !== true) {
+                playSound('error');
                 button.classList.remove('error');
                 void button.offsetWidth; // riavvia l'animazione di shake
                 button.classList.add('error');
@@ -546,7 +568,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Risposta corretta: aggiorna TUTTO lo stato in modo sincrono, prima delle animazioni
+            // --- Risposta corretta: aggiorna TUTTO lo stato in modo sincrono ---
             button.disabled = true;
             button.classList.add('selected');
             foundCorrectCount++;
@@ -557,7 +579,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (justCompleted) {
                 isGameCompleted = true;
-                stopElapsedTimer();
+                stopElapsedTimer(); // il tempo si ferma all'ultima risposta, non dopo le animazioni
                 gridButtons.forEach(btn => { btn.disabled = true; });
 
                 results.push({
@@ -568,11 +590,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     score: computeScore()
                 });
 
-                setOverallProgress(roundIndex + 1);
+                playSound('next_round');
+                setOverallProgress(roundIndex + 1);          // la barra avanza di un round
                 setButtonState(isLastRound ? 'done' : 'next');
             }
+             else {
+                playSound('correct');
+            }
 
-            // Solo dopo: animazioni (non bloccano lo stato di gioco)
+            // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
             if (typeof Checkmark !== 'undefined') {
                 try {
                     await Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
@@ -581,8 +607,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
+            // Coriandoli solo alla fine del gioco (per averli a ogni round togli "isLastRound &&")
             if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
                 try {
+                    playSound('wow');
                     await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
                     await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
                     await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -595,6 +623,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     initGame();
 });
+
 </script>
 
 </body>

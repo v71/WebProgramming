@@ -135,9 +135,9 @@
         .slot .card:not(.correct):not(.given):not(.reveal-letter) {
             background: var(--disabled-btn);
             box-shadow: none;
-            border-color: #ffffff; 
+            border-color: #ffffff; /* your wrong-border color */
         }
-        
+
         /* disabled */
         .card.disabled {
             background: var(--disabled-btn);
@@ -149,6 +149,7 @@
         }
         
         /* given (pre-filled) cards */
+        /*
         .card.given {
             position: relative;
             border-color: var(--text);
@@ -174,6 +175,15 @@
             justify-content: center;
             box-shadow: var(--shadow-sm);
             text-shadow: none;
+        }
+        */
+
+        /* given (pre-filled) cards: same look as hovered buttons, no checkmark */
+        .card.given {
+            border-color: var(--grid-btn-hovered-border-color);
+            background: var(--grid-btn-hovered);
+            color: var(--grid-btn-hovered-text);
+            cursor: default;
         }
         
         /* revealed with Help (help-correct) */
@@ -254,6 +264,11 @@
             background: var(--grid-btn-hovered) !important;
             color: var(--grid-btn-hovered-text) !important;
             box-shadow: var(--shadow-md) !important;
+        }
+
+        .slot .card:not(.given) {
+            transform: none !important;
+            background: var(--default-btn);
         }
 
         @keyframes shake {
@@ -456,6 +471,11 @@
             color: var(--grid-btn-wrong-text, #721c24) !important;
         }
 
+        /* Shake when a card is placed in the wrong slot */
+        .slot .card.wrong.shake {
+            animation: shake 0.4s ease;
+        }
+
     </style>
 
 </head>
@@ -465,14 +485,14 @@
     <h1 id="game-title">Completa la Frase</h1>
 
     <div id="game-stats">
-        <span>Round: <strong id="round-value"></strong></span>
+        <span>Round: <strong id="round-value">1 / 5</strong></span>
         <span>Parole Corrette: <strong id="progress-value">0</strong></span>
-        <span>Tempo: <strong id="time-value"></strong></span>
-        <span>Mosse: <strong id="moves-value"></strong></span>
-        <span>Aiuti: <strong id="reveals-value"></strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
     </div>
 
-    <h3 id="instruction-banner" class="stats-style">Clicca sulla parola giusta nella prima lista per completare la frase.</h3>
+    <h3 id="instruction-banner" class="stats-style">Alcune parole sono già al posto giusto. Clicca sulle parole mancanti nella prima lista per completare la frase nelle caselle vuote.</h3>
 
     <div class="controls" id="action-controls">
         <button id="reveal-btn" class="cool-btn">
@@ -531,8 +551,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let imageToken = 0;          // ignores older loads if the round changes quickly
 
     // ---------- Configurazione ----------
-    const DATA_URL = 'set-1.json';
-  
+    const DEFAULT_JSON = '';
+ 
     // ---------- Elementi ----------
     const revealBtn = document.getElementById('reveal-btn');
     const revealOverlay = document.getElementById('reveal-overlay');
@@ -584,9 +604,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let roundCompleted = false;
     let isRevealing = false;
     let buttonMode = 'help';      // 'help' | 'wrong' | 'next' | 'done'
-    let sentencePool = [];        // tutte le frasi valide della categoria: { sentence, image, distractors }
-    let blankWordIndex = -1;      // index of the word to guess in the current sentence
-    let blankMinWidth = 0;        // width reserved for the blank slot
+    let sentencePool = [];        // tutte le frasi valide della categoria: { sentence, image }
     let pressStartedInHelpMode = false; // la pressione sul tasto è iniziata come "aiuto"?
     let resizeTimer = null;
 
@@ -660,24 +678,20 @@ document.addEventListener('DOMContentLoaded', () => {
         return arr;
     }
 
-    // Legge una frase con UNA parola tra {graffe}, per esempio "IL SOLE SORGE A {EST}".
-    // Restituisce { words, blankIndex } (parole senza graffe e posizione della parola da indovinare)
-    // oppure null se la frase non è valida: nessuna graffa, più di una parola con graffe,
-    // graffe non bilanciate, tag vuoto o tag che attraversa più parole (es. "{EST DEL MONDO}").
-    function parseTaggedSentence(text) {
-        if (typeof text !== 'string') return null;
-        const tokens = text.trim().split(/\s+/).filter(Boolean);
-        if (tokens.length === 0) return null;
-
-        const tagged = tokens.map((t, i) => (/[{}]/.test(t) ? i : -1)).filter(i => i !== -1);
-        if (tagged.length !== 1) return null;
-        if (!/^[^{}]*\{[^{}]+\}[^{}]*$/.test(tokens[tagged[0]])) return null;
-
-        return { words: tokens.map(t => t.replace(/[{}]/g, '')), blankIndex: tagged[0] };
+    // Parole di una frase: spazi doppi o ai bordi non creano carte vuote
+    function splitWords(text) {
+        return text.trim().split(/\s+/);
     }
 
-    function isValidEntry(entry) {
-        return !!entry && parseTaggedSentence(entry.sentence) !== null;
+    // Una frase è valida se ha il testo "sentence" con almeno 2 parole
+    // (con 1 sola parola sarebbe già tutta "data" e il round non si completerebbe mai)
+    // e, se presente, "image" deve essere un testo.
+    function isValidSentence(s) {
+        return !!s
+            && typeof s.sentence === 'string'
+            && s.sentence.trim() !== ''
+            && splitWords(s.sentence).length >= 2
+            && (s.image === undefined || s.image === null || typeof s.image === 'string');
     }
 
     function buildRoundSentences() {
@@ -719,7 +733,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (roundValueEl) roundValueEl.textContent = `${currentRound + 1} / ${roundSentences.length}`;
     }
 
-    // Contatore "Parole Corrette" della frase corrente
     function updateProgressDisplay() {
         let total = 0;
         let correct = 0;
@@ -733,12 +746,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         progressValueEl.textContent = `${correct} / ${total}`;
-    }
-
-    // Barra generale: frasi completate / frasi totali
-    function setOverallProgress(done) {
-        const total = roundSentences.length;
-        progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+        progressBarFill.style.width = (total > 0 ? (correct / total) * 100 : 0) + '%';
     }
 
     function updateSlotHighlights() {
@@ -760,13 +768,10 @@ document.addEventListener('DOMContentLoaded', () => {
         temp.style.position = 'absolute';
         temp.style.pointerEvents = 'none';
 
-        words.forEach((word, i) => {
+        words.forEach(word => {
             const card = document.createElement('div');
             card.classList.add('card');
             card.textContent = word;
-            if (i === blankWordIndex && blankMinWidth) {
-                card.style.minWidth = blankMinWidth + 'px';
-            }
             temp.appendChild(card);
         });
 
@@ -778,22 +783,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function syncContainerWidths() {
         if (!originalWords.length) return;
-
-        // Reserve in the blank slot the width of the widest candidate card
-        // (correct word or distractor), so placing a word never changes the layout
-        const widest = Math.max(
-            0,
-            ...[...sourceContainer.querySelectorAll('.card')]
-                .map(c => c.getBoundingClientRect().width)
-        );
-        if (widest) {
-            blankMinWidth = Math.ceil(widest);
-            const blankMeta = slotsMeta[blankWordIndex];
-            if (blankMeta) blankMeta.element.style.minWidth = blankMinWidth + 'px';
-        }
-
         const fullWidth = measureFullRowWidth(originalWords);
-        if (!fullWidth) return; // workspace still hidden: try again later
+        if (!fullWidth) return; // workspace ancora nascosto: riprova più tardi
 
         const maxAllowed = Math.max(0, puzzleWorkspace.clientWidth - 40);
         const targetWidth = maxAllowed ? Math.min(fullWidth, maxAllowed) : fullWidth;
@@ -904,25 +895,19 @@ document.addEventListener('DOMContentLoaded', () => {
         // Parola giusta o sbagliata per questa posizione
         const isWordCorrect = word === emptyMeta.expected;
         slotCard.classList.add(isWordCorrect ? 'correct' : 'wrong');
+        
+        if (!isWordCorrect){
+            playSound('error');
+        }
 
         // Prima lo stato (timer, completamento, pulsante), poi l'animazione
         registerMove();
 
-         if (isWordCorrect) {
-            const allSlotsFilled = slotsMeta.every(m => m.element.querySelector('.card'));
-            const isCorrect = slotsMeta.every( m => m.element.querySelector('.card')?.dataset.word === m.expected );
-            if (!allSlotsFilled) playSound('correct');
-            if (!allSlotsFilled){            
-                playSound('correct');}
-            else{
-                if (isCorrect){
-                    playSound('next_round');
-                }
-            }
+        if (isWordCorrect) 
+        {
             playCheckmark(slot);
-        } 
-        else {
-            playSound('error');
+            const allSlotsFilled = slotsMeta.every(m => m.element.querySelector('.card'));
+            if ( !allSlotsFilled) playSound('correct');      
         }
     }
 
@@ -935,6 +920,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isCorrect) {
             completeRound();
+            playSound('next_round');
         } else if (allSlotsFilled) {
             slotsMeta.forEach(m => m.element.classList.add('error-slot'));
             setButtonMode('wrong');
@@ -948,7 +934,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (roundCompleted || slot.classList.contains('given')) return;
         const slotCard = slot.querySelector('.card');
         if (!slotCard) return;
-
+        playSound('click');
         if (slotCard.sourceCard) setCardDisabled(slotCard.sourceCard, false);
         slot.innerHTML = '';
         slot.classList.remove('filled');
@@ -968,9 +954,6 @@ document.addEventListener('DOMContentLoaded', () => {
         stopElapsedTimer();
         hideReveal();
         refreshBoard();
-
-        // La barra avanza subito al completamento della frase (frasi completate / totali)
-        setOverallProgress(currentRound + 1);
 
         slotsMeta.forEach(m => m.element.classList.remove('error-slot'));
 
@@ -999,16 +982,8 @@ document.addEventListener('DOMContentLoaded', () => {
         currentRound = index;
 
         const entry = roundSentences[index];
-        const parsed = parseTaggedSentence(entry.sentence); // le frasi del pool sono già state validate
-
-        originalWords = parsed.words;
-        const blankIndex = parsed.blankIndex;
-
-        blankWordIndex = blankIndex;
-        blankMinWidth = 0;
-
-        const imageSrc = (typeof entry.image === 'string' && entry.image.trim() !== '') ? entry.image.trim() : null;
-        setPuzzleImage(imageSrc);
+        originalWords = splitWords(entry.sentence);
+        setPuzzleImage(entry.image);
 
         hideReveal();
         sourceContainer.style.maxWidth = '';
@@ -1020,13 +995,11 @@ document.addEventListener('DOMContentLoaded', () => {
         revealCount = 0;
         slotsMeta = [];
 
-        // Barra: frasi già completate
-        setOverallProgress(currentRound);
-       
-        // Every word is prefilled except the tagged one
-        const givenPositions = new Set(
-            originalWords.map((_, i) => i).filter(i => i !== blankIndex)
-        );
+        const wordCount = originalWords.length;
+        const givenCount = wordCount <= 2
+            ? 1
+            : Math.min(wordCount - 1, Math.max(1, Math.round(wordCount / 2)));
+        const givenPositions = new Set(shuffleArray(originalWords.map((_, i) => i)).slice(0, givenCount));
 
         updateRoundDisplay();
         updateMovesDisplay();
@@ -1054,19 +1027,9 @@ document.addEventListener('DOMContentLoaded', () => {
             slotsMeta.push({ element: slot, expected: word });
         });
 
-        // 2. Carte sorgente: la parola giusta + le risposte sbagliate, mescolate
-        const correctWords = originalWords.filter((_, i) => !givenPositions.has(i));
-
-        const distractors = [];
-        (Array.isArray(entry.distractors) ? entry.distractors : []).forEach(d => {
-            if (typeof d !== 'string') return; // solo testo: niente "null", numeri o oggetti
-            const word = d.trim();
-            const isDuplicate = [...correctWords, ...distractors]
-                .some(w => w.toLowerCase() === word.toLowerCase());
-            if (word && !isDuplicate) distractors.push(word);
-        });
-
-        shuffleArray([...correctWords, ...distractors]).forEach(word => {
+        // 2. Carte sorgente (le parole mancanti, mescolate)
+        const missingWords = originalWords.filter((_, i) => !givenPositions.has(i));
+        shuffleArray(missingWords).forEach(word => {
             const card = document.createElement('div');
             card.classList.add('card');
             card.dataset.word = word;
@@ -1074,7 +1037,7 @@ document.addEventListener('DOMContentLoaded', () => {
             makeActivatable(card, () => placeWord(card));
             sourceContainer.appendChild(card);
         });
-        
+
         syncContainerWidths();
         refreshBoard();
         startElapsedTimer();
@@ -1090,9 +1053,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function showReveal() {
         if (buttonMode !== 'help' || isRevealing || roundCompleted) return;
         isRevealing = true;
-
-        playSound('help'); 
-
+        playSound('help');
         revealCount++;
         updateRevealsDisplay();
 
@@ -1205,33 +1166,46 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function initGame() {
         try {
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            const jsonFile = isSafe ? param : DEFAULT_JSON;
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            /*
             const response = await fetch(DATA_URL);
             if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-
             const data = await response.json();
+            */
+
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');
                 return;
             }
 
-            // Solo categorie con almeno una frase valida (una sola parola tra {graffe})
+            // Solo categorie con almeno una frase valida
             const validCategories = data.categories.filter(c =>
-                c && Array.isArray(c.sentences) && c.sentences.some(isValidEntry));
+                c && Array.isArray(c.sentences) && c.sentences.some(isValidSentence));
 
             if (validCategories.length === 0) {
-                console.warn('Nessuna categoria con frasi valide: ogni "sentence" deve avere esattamente una parola tra {graffe}.');
+                console.warn('Nessuna categoria con frasi valide: ogni frase deve avere "sentence" (testo con almeno 2 parole).');
                 showLoadError('Nessuna frase valida.');
                 return;
             }
 
-            // Categoria casuale tra quelle valide (ora ce n'è una sola nel file)
+            // Categoria casuale (ora ce n'è una sola nel file)
             const category = validCategories[Math.floor(Math.random() * validCategories.length)];
 
-            sentencePool = category.sentences.filter(entry => {
-                const ok = isValidEntry(entry);
+            sentencePool = category.sentences.filter(s => {
+                const ok = isValidSentence(s);
                 if (!ok) {
-                    console.warn('Frase scartata: serve "sentence" con esattamente una parola tra {graffe}, ' +
-                                 'senza spazi dentro le graffe (es. "IL SOLE SORGE A {EST}").', entry);
+                    console.warn('Frase scartata: serve "sentence" (testo con almeno 2 parole) e, se presente, "image" (testo).', s);
                 }
                 return ok;
             });

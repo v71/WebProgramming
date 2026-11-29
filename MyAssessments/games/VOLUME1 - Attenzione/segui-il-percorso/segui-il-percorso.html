@@ -116,8 +116,7 @@
             min-height: 52px;
         }
 
-        .cool-btn,
-        .cool-btn-2 {
+        .cool-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -144,21 +143,20 @@
         .cool-btn:hover { transform: translateY(-2px); background-color: #10b981; }
         .cool-btn:active { transform: translateY(1px); }
 
-        /* I pulsanti "tappa" sono solo display: mostrano la soluzione durante l'aiuto */
-        .cool-btn-2 {
-            font-size: 1rem;
-            font-weight: 600;
-            color: #ffffff;
-            pointer-events: none;
-        }
-
-        .game-buttons-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 12px;
-            width: 100%;
-            flex-wrap: wrap;
+        /* Etichette centrate sopra i due contenitori */
+        .section-label {
+            display: block;
+            text-align: center;
+            margin: 0 0 0px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000,
+                 0px 1px 1px rgba(0, 0, 0, 0.5);
         }
 
         /* Icona Help: sempre ferma, contorno sottile */
@@ -237,7 +235,10 @@
         #debug-container { width: 100%; }
 
         #debug-text-area {
+
+            /*
             width: 100%;
+            box-sizing: border-box;
             background: var(--summary-background);
             color: var(--text);
             border: 2px solid var(--border);
@@ -245,9 +246,54 @@
             padding: 14px;
             font-family: 'Segoe UI', system-ui, sans-serif;
             font-size: 1.25rem;
+            line-height: 1.6;
+            min-height: 120px;
+            max-height: 320px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            outline: none;*/
+
+            width: 100%;
+            box-sizing: border-box;
+            background: var(--summary-background);
+            color: var(--text);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            font-size: 1.25rem;
             resize: none;
             min-height: 120px;
             outline: none;
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000,
+                 0px 1px 1px rgba(0, 0, 0, 0.5);
+       
+        }
+
+        /* Le parole corrette sono sempre nel testo ma invisibili: l'aiuto le evidenzia */
+        #debug-text-area mark {
+            background: transparent;
+            color: inherit;
+            border-radius: 4px;
+        }
+
+        #debug-text-area.peeking mark {
+            
+            background-color: #4caf50;
+            color: #ffffff;
+            border-radius: 6px;
+            padding: 0;                       /* nessun padding: non sposta il testo */
+            /* Il riquadro verde e l'anello bianco sono solo "disegnati" con ombre:
+               non occupano spazio, quindi il testo non si sposta */
+            box-shadow:
+                0 0 0 3px #4caf50,            /* margine verde attorno alla parola */
+                0 0 0 5px #ffffff;            /* anello bianco esterno */
+
         }
 
         @media (max-width: 700px) {
@@ -283,18 +329,15 @@
     </div>
 
     <div id="game-area">
+        <h3 class="section-label" id="label-text">Leggi il testo</h3>
+
         <div id="debug-container">
-            <textarea id="debug-text-area" readonly rows="5"></textarea>
+            <div id="debug-text-area" role="region" aria-labelledby="label-text" tabindex="0"></div>
         </div>
 
-        <div class="game-buttons-container">
-            <button type="button" class="cool-btn-2">Prima Tappa</button>
-            <button type="button" class="cool-btn-2">Seconda Tappa</button>
-            <button type="button" class="cool-btn-2">Terza Tappa</button>
-            <button type="button" class="cool-btn-2">Quarta Tappa</button>
-        </div>
+        <h3 class="section-label" id="label-stages">Scrivi le tappe del percorso</h3>
 
-        <div class="combo-container">
+        <div class="combo-container" role="group" aria-labelledby="label-stages">
             <div class="combo-item"><div class="custom-select-wrapper">
                 <input type="text" id="select-0" class="game-select" data-index="0" placeholder="Prima tappa..." autocomplete="off" autocapitalize="off" spellcheck="false">
             </div></div>
@@ -336,7 +379,8 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    const DATA_URL = 'segui-il-percorso.json';
+    const DEFAULT_JSON = 'set-1.json';
+
     const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
     const PLACEHOLDERS = ['Prima tappa...', 'Seconda tappa...', 'Terza tappa...', 'Quarta tappa...'];
 
@@ -356,7 +400,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let moveCount = 0;
     let revealCount = 0;
     let currentCategoryTitle = '';
-    let originalButtonTexts = [];
     let isPeeking = false;
 
     /* ---------- DOM ---------- */
@@ -366,7 +409,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const actionControls = $('action-controls');
     const revealBtn = $('reveal-btn');
     const gameSelects = document.querySelectorAll('.game-select');
-    const helpButtons = document.querySelectorAll('.cool-btn-2');
     const movesValueEl = $('moves-value');
     const wordCountEl = $('word-count');
     const roundValueEl = $('round-value');
@@ -388,11 +430,89 @@ document.addEventListener('DOMContentLoaded', () => {
         progressBarTitle, gameTitle, actionControls
     ];
 
-    originalButtonTexts = Array.from(helpButtons, btn => btn.textContent);
-
     /* ---------- HELPERS ---------- */
+    // Normalizza un carattere come normalizeAnswer (minuscolo, senza accenti, apostrofi unificati)
+    function normChar(ch) {
+        return ch.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’‘`´]/g, "'");
+    }
+
+    // Testo normalizzato + mappa di ogni carattere normalizzato verso la posizione nel testo originale
+    function buildNormalizedIndex(text) {
+        let norm = '';
+        const starts = [];
+        const ends = [];
+        for (let i = 0; i < text.length;) {
+            const ch = String.fromCodePoint(text.codePointAt(i));
+            const len = ch.length;
+            if (/\s/.test(ch)) {
+                if (norm.endsWith(' ')) {              // comprime gli spazi consecutivi
+                    ends[ends.length - 1] = i + len;
+                } else {
+                    norm += ' ';
+                    starts.push(i);
+                    ends.push(i + len);
+                }
+            } else {
+                const n = normChar(ch);
+                for (let k = 0; k < n.length; k++) {
+                    norm += n[k];
+                    starts.push(i);
+                    ends.push(i + len);
+                }
+            }
+            i += len;
+        }
+        return { norm, starts, ends };
+    }
+
+    // Trova nel testo tutte le occorrenze (parola intera) delle risposte corrette
+    function findHighlightRanges(text, labels) {
+        const { norm, starts, ends } = buildNormalizedIndex(text);
+        const isWordChar = c => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+        const ranges = [];
+
+        labels.filter(Boolean).forEach(label => {
+            const target = normalizeAnswer(label);
+            if (!target) return;
+            let from = 0;
+            while (true) {
+                const idx = norm.indexOf(target, from);
+                if (idx === -1) break;
+                const last = idx + target.length - 1;
+                if (!isWordChar(norm[idx - 1]) && !isWordChar(norm[last + 1])) {
+                    ranges.push([starts[idx], ends[last]]);
+                }
+                from = idx + 1;
+            }
+        });
+
+        // Unisce / scarta gli intervalli sovrapposti
+        ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+        const merged = [];
+        ranges.forEach(r => {
+            const prev = merged[merged.length - 1];
+            if (prev && r[0] < prev[1]) prev[1] = Math.max(prev[1], r[1]);
+            else merged.push(r);
+        });
+        return merged;
+    }
+
+    // Scrive il testo del round; le parole corrette sono avvolte in <mark> (visibili solo durante l'aiuto)
     function showPassage(text) {
-        if (passageArea) passageArea.value = typeof text === 'string' ? text : '';
+        if (!passageArea) return;
+        const str = typeof text === 'string' ? text : '';
+        passageArea.textContent = '';
+        passageArea.scrollTop = 0;
+
+        let pos = 0;
+        findHighlightRanges(str, expectedLabels).forEach(([start, end]) => {
+            if (start > pos) passageArea.appendChild(document.createTextNode(str.slice(pos, start)));
+            const mark = document.createElement('mark');
+            mark.textContent = str.slice(start, end);
+            passageArea.appendChild(mark);
+            pos = end;
+        });
+        if (pos < str.length) passageArea.appendChild(document.createTextNode(str.slice(pos)));
     }
 
     function normalizeAnswer(s) {
@@ -552,6 +672,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* ---------- HELP (tieni premuto) ---------- */
+    // Evidenzia le parole corrette direttamente nel testo; al rilascio l'evidenziazione sparisce.
     function showHelp(e) {
         if (isGameCompleted || !isGameReady || isPeeking) return;
         // Solo tasto sinistro del mouse: il click destro/centrale non deve contare come aiuto
@@ -565,13 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
         revealCount++;
         updateRevealDisplay();
 
-        helpButtons.forEach((btn, index) => {
-            if (expectedLabels[index]) {
-                btn.textContent = expectedLabels[index];
-                btn.style.backgroundColor = '#4caf50';
-                btn.style.color = '#ffffff';
-            }
-        });
+        if (passageArea) passageArea.classList.add('peeking');
     }
 
     function hideHelp(e) {
@@ -582,11 +697,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
         }
 
-        helpButtons.forEach((btn, index) => {
-            if (originalButtonTexts[index] !== undefined) btn.textContent = originalButtonTexts[index];
-            btn.style.backgroundColor = '';
-            btn.style.color = '';
-        });
+        if (passageArea) passageArea.classList.remove('peeking');
     }
 
     /* ---------- ANIMATIONS ---------- */
@@ -641,21 +752,29 @@ document.addEventListener('DOMContentLoaded', () => {
         isGameReady = true;
     }
 
+    /* ---------- DATA LOADING ---------- */
+    // File JSON passato dall'URL: segui-il-percorso.html?json=set-1.1.json
+    function resolveJsonFile() {
+        const param = new URLSearchParams(window.location.search).get('json');
+        const isSafe = param
+            && /^[\w\-./]+\.json$/i.test(param)
+            && !param.includes('..')
+            && !param.includes('//')
+            && !param.startsWith('/');
+        return isSafe ? param : DEFAULT_JSON;
+    }
+
     async function initGame() {
+        const jsonFile = resolveJsonFile();
         try {
             isGameReady = false;
             stopElapsedTimer();
             setRevealButton('help');
 
-            if (location.protocol === 'file:') {
-                showLoadError('Apri la pagina tramite un server locale (non con file://).');
-                return;
-            }
-
-            const response = await fetch(DATA_URL);
-            if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
+
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');
                 return;
@@ -683,7 +802,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             document.body.classList.add('loaded');
         } catch (err) {
-            console.error(`Could not load ${DATA_URL}:`, err);
+            console.error(`Could not load ${jsonFile}:`, err);
             showLoadError('Errore nel caricamento del gioco.');
         }
     }

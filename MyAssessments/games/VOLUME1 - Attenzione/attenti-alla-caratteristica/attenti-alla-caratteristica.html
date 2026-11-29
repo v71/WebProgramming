@@ -177,7 +177,7 @@
 <script>
 
 document.addEventListener('DOMContentLoaded', () => {
-    const DATA_URL = 'attenti-alla-caratteristica.json';
+    const DATA_URL = 'set-1.json';
     const SHUFFLE_ROUNDS = true;    // false = round nell'ordine del file
     const SHUFFLE_BUTTONS = true;   // false = bottoni nell'ordine del file dentro ogni round
 
@@ -445,12 +445,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Inizializzazione ---
     async function initGame() {
         try {
-            isGameLoading = true;
-            stopElapsedTimer();
-
+            
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            const jsonFile = isSafe ? param : 'set-1.json';
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            
+            /*
             const response = await fetch(DATA_URL);
             if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
             const data = await response.json();
+            */
+
+            isGameLoading = true;
+            stopElapsedTimer();
 
             categories = (Array.isArray(data.categories) ? data.categories : []).filter(isValidRound);
 

@@ -132,10 +132,10 @@
         }
         
         /* wrongly placed cards in the drop zone */
-        .slot .card:not(.correct):not(.given):not(.reveal-letter) {
+        .slot .card:not(.correct):not(.reveal-letter) {
             background: var(--disabled-btn);
             box-shadow: none;
-            border-color: #ffffff; /* your wrong-border color */
+            border-color: #ffffff;
         }
 
         /* disabled */
@@ -146,34 +146,6 @@
             pointer-events: none;
             cursor: default;
             box-shadow: none;
-        }
-        
-        /* given (pre-filled) cards */
-        .card.given {
-            position: relative;
-            border-color: var(--text);
-            background: #7931b4;
-            color: var(--text);
-            cursor: default;
-        }
-        
-        .card.given::after {
-            content: '✓';
-            position: absolute;
-            top: -8px;
-            right: -8px;
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: var(--text);
-            color: #000000;
-            font-size: 0.7rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: var(--shadow-sm);
-            text-shadow: none;
         }
         
         /* revealed with Help (help-correct) */
@@ -237,19 +209,9 @@
             cursor: default;
             opacity: 1 !important; 
         }
-        
-        .slot.given {
-            cursor: default;
-        }
-
-        .slot.given:hover {
-            transform: none;
-            box-shadow: none;
-            z-index: auto;
-        }
 
         /* Drop zone: cards react on hover exactly like the source cards */
-        .slot.filled:not(.given):hover .card:not(.given):not(.reveal-letter) {
+        .slot.filled:hover .card:not(.reveal-letter) {
             border-color: var(--grid-btn-hovered-border-color) !important;
             background: var(--grid-btn-hovered) !important;
             color: var(--grid-btn-hovered-text) !important;
@@ -449,18 +411,14 @@
             opacity: 1;
         }
 
+        /* Parola nello slot sbagliato */
         .slot .card.wrong,
         .card.wrong {
             border-color: var(--grid-btn-wrong-border-color, #f5c6cb) !important;
             background-color: var(--grid-btn-wrong, #f8d7da) !important;
             color: var(--grid-btn-wrong-text, #721c24) !important;
         }
-
-        /* Shake when a card is placed in the wrong slot */
-        .slot .card.wrong.shake {
-            animation: shake 0.4s ease;
-        }
-
+        
     </style>
 
 </head>
@@ -477,7 +435,7 @@
         <span>Aiuti: <strong id="reveals-value">0</strong></span>
     </div>
 
-    <h3 id="instruction-banner" class="stats-style">Alcune parole sono già al posto giusto. Clicca sulle parole mancanti nella prima lista per completare la frase nelle caselle vuote.</h3>
+    <h3 id="instruction-banner" class="stats-style">Clicca sulle parole nella prima lista per ricomporre la frase nella seconda lista, nell'ordine giusto.</h3>
 
     <div class="controls" id="action-controls">
         <button id="reveal-btn" class="cool-btn">
@@ -536,8 +494,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let imageToken = 0;          // ignores older loads if the round changes quickly
 
     // ---------- Configurazione ----------
-    const DATA_URL = 'set-1.json';
-  
+    const DEFAULT_JSON = '';
+
     // ---------- Elementi ----------
     const revealBtn = document.getElementById('reveal-btn');
     const revealOverlay = document.getElementById('reveal-overlay');
@@ -663,14 +621,26 @@ document.addEventListener('DOMContentLoaded', () => {
         return arr;
     }
 
+    // Mescola le parole garantendo che l'ordine non coincida con quello corretto
+    function shuffleWords(words) {
+        if (words.length < 2) return [...words];
+        const original = words.join(' ');
+        let shuffled;
+        let attempts = 0;
+        do {
+            shuffled = shuffleArray(words);
+            attempts++;
+        } while (shuffled.join(' ') === original && attempts < 20);
+        return shuffled;
+    }
+
     // Parole di una frase: spazi doppi o ai bordi non creano carte vuote
     function splitWords(text) {
         return text.trim().split(/\s+/);
     }
 
     // Una frase è valida se ha il testo "sentence" con almeno 2 parole
-    // (con 1 sola parola sarebbe già tutta "data" e il round non si completerebbe mai)
-    // e, se presente, "image" deve essere un testo.
+    // (con 1 sola parola non ci sarebbe nulla da riordinare) e, se presente, "image" è un testo.
     function isValidSentence(s) {
         return !!s
             && typeof s.sentence === 'string'
@@ -682,7 +652,27 @@ document.addEventListener('DOMContentLoaded', () => {
     function buildRoundSentences() {
         return shuffleArray(sentencePool);
     }
-  
+
+    function playWrongShake(el) {
+        if (!el || typeof el.animate !== 'function') return;
+
+        // Cancel a shake still in progress on this element
+        if (el._shakeAnim) el._shakeAnim.cancel();
+
+        el._shakeAnim = el.animate(
+            [
+                { transform: 'translateX(0)' },
+                { transform: 'translateX(-8px)' },
+                { transform: 'translateX(8px)' },
+                { transform: 'translateX(-8px)' },
+                { transform: 'translateX(8px)' },
+                { transform: 'translateX(-4px)' },
+                { transform: 'translateX(0)' }
+            ],
+            { duration: 450, easing: 'ease-in-out' }
+        );
+    }
+
     // ---------- Timer ----------
     function stopElapsedTimer() {
         if (elapsedTimerInterval) {
@@ -718,20 +708,23 @@ document.addEventListener('DOMContentLoaded', () => {
         if (roundValueEl) roundValueEl.textContent = `${currentRound + 1} / ${roundSentences.length}`;
     }
 
+    // Parole al posto giusto nella frase corrente (solo il contatore "Parole Corrette")
     function updateProgressDisplay() {
-        let total = 0;
+        const total = slotsMeta.length;
         let correct = 0;
 
         slotsMeta.forEach(m => {
-            if (!m.element.classList.contains('given')) {
-                total++;
-                const card = m.element.querySelector('.card');
-                if (card && card.dataset.word === m.expected) correct++;
-            }
+            const card = m.element.querySelector('.card');
+            if (card && card.dataset.word === m.expected) correct++;
         });
 
         progressValueEl.textContent = `${correct} / ${total}`;
-        progressBarFill.style.width = (total > 0 ? (correct / total) * 100 : 0) + '%';
+    }
+
+    // Barra generale: frasi completate / frasi totali (avanza una volta per round)
+    function setOverallProgress(completedRounds) {
+        const total = roundSentences.length;
+        progressBarFill.style.width = (total > 0 ? (completedRounds / total) * 100 : 0) + '%';
     }
 
     function updateSlotHighlights() {
@@ -877,23 +870,39 @@ document.addEventListener('DOMContentLoaded', () => {
         slot.appendChild(slotCard);
         slot.classList.add('filled');
 
-        // Parola giusta o sbagliata per questa posizione
         const isWordCorrect = word === emptyMeta.expected;
         slotCard.classList.add(isWordCorrect ? 'correct' : 'wrong');
-        
-        if (!isWordCorrect){
-            playSound('error');
-        }
 
-        // Prima lo stato (timer, completamento, pulsante), poi l'animazione
         registerMove();
 
-        if (isWordCorrect) 
-        {
-            playCheckmark(slot);
+        if (isWordCorrect) {
             const allSlotsFilled = slotsMeta.every(m => m.element.querySelector('.card'));
-            if ( !allSlotsFilled) playSound('correct');      
+            const isCorrect = slotsMeta.every( m => m.element.querySelector('.card')?.dataset.word === m.expected );
+            if (!allSlotsFilled) playSound('correct');
+            if (!allSlotsFilled){            
+                playSound('correct');}
+            else{
+                if (isCorrect){
+                    playSound('next_round');
+                }
+            }
+            playCheckmark(slot);
+        } 
+        else {
+            playWrongShake(slot);
+            playSound('error');
         }
+    }
+
+    function removeFromSlot(slot) {
+        if (roundCompleted) return;
+        const slotCard = slot.querySelector('.card');
+        if (!slotCard) return;
+        if (slotCard.sourceCard) setCardDisabled(slotCard.sourceCard, false);
+        slot.innerHTML = '';
+        slot.classList.remove('filled', 'shake');
+        playSound('click');
+        registerMove(); // checkSentenceAutomatic ripristina errori e pulsante
     }
 
     function checkSentenceAutomatic() {
@@ -902,10 +911,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const allSlotsFilled = slotsMeta.every(m => m.element.querySelector('.card'));
         const isCorrect = allSlotsFilled &&
             slotsMeta.every(m => m.element.querySelector('.card').dataset.word === m.expected);
-
         if (isCorrect) {
             completeRound();
-            playSound('next_round');
         } else if (allSlotsFilled) {
             slotsMeta.forEach(m => m.element.classList.add('error-slot'));
             setButtonMode('wrong');
@@ -915,20 +922,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function removeFromSlot(slot) {
-        if (roundCompleted || slot.classList.contains('given')) return;
-        const slotCard = slot.querySelector('.card');
-        if (!slotCard) return;
-        playSound('click');
-        if (slotCard.sourceCard) setCardDisabled(slotCard.sourceCard, false);
-        slot.innerHTML = '';
-        slot.classList.remove('filled');
-
-        registerMove(); // checkSentenceAutomatic ripristina errori e pulsante
-    }
-
     function computeRoundScore() {
-        const missing = slotsMeta.filter(m => !m.element.classList.contains('given')).length;
+        const missing = slotsMeta.length;   // tutte le parole vanno piazzate
         const extraMoves = Math.max(0, moveCount - missing);
         const raw = 100 - extraMoves * 5 - revealCount * 10 - Math.floor(elapsedSeconds / 2);
         return Math.max(0, raw);
@@ -940,11 +935,14 @@ document.addEventListener('DOMContentLoaded', () => {
         hideReveal();
         refreshBoard();
 
+        // La barra avanza di un round, subito al completamento della frase
+        setOverallProgress(currentRound + 1);
+
         slotsMeta.forEach(m => m.element.classList.remove('error-slot'));
 
         // Carte sorgente: tutte disabilitate
         sourceContainer.querySelectorAll('.card').forEach(card => setCardDisabled(card, true));
-        // Zona di destinazione: solo le carte non "correct" (quelle date) sbiadiscono
+        // Zona di destinazione: nessuna carta si può più togliere
         targetContainer.querySelectorAll('.card').forEach(card => { card.tabIndex = -1; });
         targetContainer.querySelectorAll('.card:not(.correct)').forEach(card => card.classList.add('disabled'));
         targetContainer.querySelectorAll('.slot').forEach(slot => slot.classList.add('locked'));
@@ -967,8 +965,9 @@ document.addEventListener('DOMContentLoaded', () => {
         currentRound = index;
 
         const entry = roundSentences[index];
-        originalWords = splitWords(entry.sentence);
-        setPuzzleImage(entry.image);
+        originalWords = splitWords(entry.sentence); // le frasi del pool sono già state validate
+        const imageSrc = (typeof entry.image === 'string' && entry.image.trim() !== '') ? entry.image.trim() : null;
+        setPuzzleImage(imageSrc);
 
         hideReveal();
         sourceContainer.style.maxWidth = '';
@@ -980,41 +979,25 @@ document.addEventListener('DOMContentLoaded', () => {
         revealCount = 0;
         slotsMeta = [];
 
-        const wordCount = originalWords.length;
-        const givenCount = wordCount <= 2
-            ? 1
-            : Math.min(wordCount - 1, Math.max(1, Math.round(wordCount / 2)));
-        const givenPositions = new Set(shuffleArray(originalWords.map((_, i) => i)).slice(0, givenCount));
+        // Barra: frasi già completate
+        setOverallProgress(currentRound);
 
         updateRoundDisplay();
         updateMovesDisplay();
         updateRevealsDisplay();
         setButtonMode('help');
 
-        // 1. Slot di destinazione
-        originalWords.forEach((word, i) => {
+        // 1. Slot di destinazione: tutti vuoti
+        originalWords.forEach(word => {
             const slot = document.createElement('div');
             slot.classList.add('slot');
-
-            if (givenPositions.has(i)) {
-                slot.classList.add('filled', 'given');
-
-                const givenCard = document.createElement('div');
-                givenCard.classList.add('card', 'given');
-                givenCard.dataset.word = word;
-                givenCard.textContent = word;
-                slot.appendChild(givenCard);
-            } else {
-                slot.addEventListener('click', () => removeFromSlot(slot));
-            }
-
+            slot.addEventListener('click', () => removeFromSlot(slot));
             targetContainer.appendChild(slot);
             slotsMeta.push({ element: slot, expected: word });
         });
 
-        // 2. Carte sorgente (le parole mancanti, mescolate)
-        const missingWords = originalWords.filter((_, i) => !givenPositions.has(i));
-        shuffleArray(missingWords).forEach(word => {
+        // 2. Carte sorgente: tutte le parole della frase, in ordine sparso
+        shuffleWords(originalWords).forEach(word => {
             const card = document.createElement('div');
             card.classList.add('card');
             card.dataset.word = word;
@@ -1038,7 +1021,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function showReveal() {
         if (buttonMode !== 'help' || isRevealing || roundCompleted) return;
         isRevealing = true;
-        playSound('help');
+
+         playSound('help'); 
+
         revealCount++;
         updateRevealsDisplay();
 
@@ -1151,10 +1136,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function initGame() {
         try {
+    
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            const jsonFile = isSafe ? param : DEFAULT_JSON;
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            /*
             const response = await fetch(DATA_URL);
             if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-
             const data = await response.json();
+            */
+
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');
                 return;
@@ -1170,7 +1169,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Categoria casuale (ora ce n'è una sola nel file)
+            // Categoria casuale tra quelle valide (ora ce n'è una sola nel file)
             const category = validCategories[Math.floor(Math.random() * validCategories.length)];
 
             sentencePool = category.sentences.filter(s => {

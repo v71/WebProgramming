@@ -699,20 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
         card.setAttribute('aria-label', `${name}, posizione ${i + 1}, ${isCorrect ? 'corretta' : 'da spostare'}`);
         card.setAttribute('aria-pressed', String(i === selectedIndex));
     }
-    /*
-    // Crea le carte una sola volta per round
-    function renderSort() {
-        sortContainer.innerHTML = '';
 
-        current.forEach((char, i) => {
-            const card = makeCard(char);
-            applyCardState(card, i);
-            makeActivatable(card, () => onCardActivate(i));
-            card.addEventListener('animationend', () => card.classList.remove('swapped'));
-            sortContainer.appendChild(card);
-        });
-    }
-    */
      // Crea le carte una sola volta per round
     function renderSort() {
         sortContainer.innerHTML = '';
@@ -730,19 +717,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Aggiorna le carte esistenti sul posto: le transizioni CSS restano fluide
     // anche se il mouse è già sopra una carta.
-    /*
-    function syncSort(pop = []) {
-        Array.from(sortContainer.children).forEach((card, i) => {
-            applyCardState(card, i);
-            if (pop.includes(i)) {
-                card.classList.remove('swapped');
-                void card.offsetWidth; // riavvia l'animazione
-                card.classList.add('swapped');
-            }
-        });
-    }
-    */
-
+   
     function syncSort(pop = []) {
         // Wrong move = neither swapped card landed in its correct position
         const wrongMove = pop.length > 0 && pop.every(i => current[i] !== expected[i]);
@@ -890,6 +865,8 @@ document.addEventListener('DOMContentLoaded', () => {
             try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
         }
 
+        playSound('help');
+        
         revealCount++;
         updateRevealsDisplay();
 

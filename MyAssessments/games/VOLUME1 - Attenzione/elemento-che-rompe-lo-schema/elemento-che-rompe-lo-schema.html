@@ -88,15 +88,24 @@
             border-color: #000205;
         }
 
+        /*
         #bottom-grid .grid-button.error {
             animation: buttonErrorShake 0.45s ease;
             border-color: var(--grid-btn-wrong-border-color, #ef4444);
             background-color: rgba(239, 68, 68, 0.15);
         }
+        */
 
         .button-grid .grid-button.help-correct {
             background: #4caf50 !important;
             border-color: #ffffff !important;
+        }
+
+        #bottom-grid .grid-button.error,
+        #bottom-grid .grid-button.error:hover:not(:disabled) {
+            animation: buttonErrorShake 0.45s ease;
+            background: var(--grid-btn-wrong) !important;
+            border-color: var(--grid-btn-wrong-border-color) !important;
         }
 
         /* Effetto "dim" a fine round: tutti i pulsanti attenuati tranne quelli corretti */
@@ -227,7 +236,6 @@
                  1px  1px 0 #000;
         }
 
-
 </style>
 
 </head>
@@ -322,7 +330,8 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    const DATA_URL = 'elemento-che-rompe-lo-schema.json';
+    const DEFAULT_JSON='';
+
     const IMAGE_LOAD_TIMEOUT_MS = 8000;
     const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
 
@@ -647,13 +656,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Inizializzazione ---
     async function initGame() {
         try {
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            const jsonFile = isSafe ? param : DEFAULT_JSON;
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
             isGameReady = false;
             stopElapsedTimer();
 
+            /*
             const response = await fetch(DATA_URL);
             if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-
             const data = await response.json();
+            */
+
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');
                 return;
@@ -692,6 +714,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (revealBtn) {
         const showHelp = () => {
             if (isGameCompleted || !isGameReady) return;
+            
+            playSound('help');
+
             revealCount++;
             updateRevealDisplay();
             gridButtons.forEach(button => {
@@ -768,6 +793,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateMovesDisplay();
 
             if (buttons[index].value !== true) {
+                playSound('error');
                 button.classList.remove('error');
                 void button.offsetWidth; // riavvia l'animazione di shake
                 button.classList.add('error');
@@ -805,6 +831,14 @@ document.addEventListener('DOMContentLoaded', () => {
             // Solo dopo: animazioni (non bloccano lo stato di gioco)
             if (typeof Checkmark !== 'undefined') {
                 try {
+
+                    if ( justCompleted){
+                        playSound('next_round');
+                     }
+                     else {
+                        playSound('correct');
+                     }
+
                     await Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
                 } catch (err) {
                     console.warn('Checkmark animation failed:', err);
@@ -814,6 +848,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Coriandoli solo alla fine del gioco (per averli a ogni round togli "isLastRound &&")
             if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
                 try {
+                    playSound('wow');
                     await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
                     await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
                     await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });

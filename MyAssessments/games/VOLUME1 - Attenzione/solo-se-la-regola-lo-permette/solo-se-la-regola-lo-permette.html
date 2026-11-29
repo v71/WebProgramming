@@ -130,7 +130,8 @@
 <script>
 
 document.addEventListener('DOMContentLoaded', () => {
-    const DATA_URL = 'solo-se-la-regola-lo-permette.json';
+    const DEFAULT_JSON='';
+
     const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
 
     // Parametri del punteggio
@@ -340,10 +341,24 @@ document.addEventListener('DOMContentLoaded', () => {
             isGameLoading = true;
             stopElapsedTimer();
             setButtonState('help');
-
+            /*
             const response = await fetch(DATA_URL);
             if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
             const data = await response.json();
+            */
+            
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            const jsonFile = isSafe ? param : 'set-1.json';
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            
 
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');

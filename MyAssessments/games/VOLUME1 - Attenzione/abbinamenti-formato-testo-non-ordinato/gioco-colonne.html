@@ -924,11 +924,28 @@
         ========================================================= */
         async function initGame() {
             try {
+
+                // Il file JSON può essere passato nell'URL con ?json=nomefile.json
+                const param = new URLSearchParams(window.location.search).get('json');
+                const isSafe = param
+                    && /^[\w\-./]+\.json$/i.test(param)
+                    && !param.includes('..')
+                    && !param.includes('//')
+                    && !param.startsWith('/');
+                const jsonFile = isSafe ? param : DEFAULT_JSON;
+
+                const response = await fetch(jsonFile);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+
+                /*
                 isGameReady = false;
                 const response = await fetch(DATA_URL);
                 if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-
                 const data = await response.json();
+                    */
+
+                isGameReady = false;
                 const allCategories = Array.isArray(data.categories) ? data.categories : [];
                 categories = allCategories.filter(isValidRound);
 
