@@ -547,8 +547,16 @@ document.addEventListener('DOMContentLoaded', () => {
             if (justCompleted) {
                 isGameCompleted = true;
                 stopElapsedTimer();
-                gridButtons.forEach(btn => { btn.disabled = true; });
-
+               
+             //   gridButtons.forEach(btn => { btn.disabled = true; });
+                
+                 gridButtons.forEach(button => {
+                    button.disabled = true; 
+                    if (!button.classList.contains('selected')) {
+                        button.classList.add('disabled-unselected');
+                    }
+                });
+                
                 results.push({
                     title: currentCategoryTitle,
                     seconds: elapsedSeconds,
@@ -561,9 +569,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Il pulsante "Prossimo round" si abilita solo a fine animazione,
                 // così il segno di spunta non finisce sul round successivo.
-                revealBtn.disabled = true;
+               // revealBtn.disabled = true;
             }
 
+            /*
             try{
                 if (typeof Checkmark !== 'undefined') {
                     try {
@@ -594,10 +603,37 @@ document.addEventListener('DOMContentLoaded', () => {
             finally{
             if (justCompleted && roundIndex === roundAtClick) {
                 setButtonState(isLastRound ? 'done' : 'next');
-                revealBtn.disabled = false;
+//                revealBtn.disabled = false;
             }
         }
-          
+            */
+
+            // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
+            // Coriandoli subito, in parallelo alla spunta (solo alla fine del gioco)
+            let confettiPromise = null;
+            if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
+                playSound('wow');
+                confettiPromise = (async () => {
+                    await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                    await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                    await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+                })().catch(err => console.warn('Confetti animation failed:', err));
+            }
+
+            // Spunta (e suono corretto / next_round)
+            if (typeof Checkmark !== 'undefined') {
+                try {
+                    playSound(justCompleted ? 'next_round' : 'correct');
+                    await Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
+                } catch (err) {
+                    console.warn('Checkmark animation failed:', err);
+                }
+            }
+
+            if (confettiPromise) await confettiPromise;
+
+
+
         });
     });
 

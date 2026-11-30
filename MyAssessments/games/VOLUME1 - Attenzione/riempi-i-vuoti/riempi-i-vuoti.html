@@ -290,7 +290,7 @@
     </div>
 
     <h3 id="instruction-banner" class="stats-style" aria-live="polite">
-        Tocca la parola giusta per lo spazio evidenziato
+        Clicca sulla parola giusta per lo spazio evidenziato
     </h3>
 
     <div class="controls" id="action-controls">
@@ -363,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SHAKE_MS = 200;
     const NEXT_LOCKOUT_MS = 400;   // evita che il doppio tap su "Prossimo round" attivi un aiuto
     const SHUFFLE_ROUNDS = true;   // false = round nell'ordine in cui sono scritti
-    const INSTRUCTION_DEFAULT = 'Tocca la parola giusta per lo spazio evidenziato';
+    const INSTRUCTION_DEFAULT = 'Clicca sulla parola giusta per completare il paragrafo';
 
     /* =========================================================
        DOM REFERENCES
@@ -821,9 +821,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const isLastRound = roundIndex >= rounds.length - 1;
         setOverallProgress(roundIndex + 1);
+        /*
         setInstruction(isLastRound
             ? 'Paragrafo completato! Clicca Fatto per vedere il riepilogo.'
             : 'Paragrafo completato! Clicca per passare al prossimo.');
+            */
         if (revealBtn) revealBtn.disabled = false;
         setButtonMode(isLastRound ? 'done' : 'next');
     }

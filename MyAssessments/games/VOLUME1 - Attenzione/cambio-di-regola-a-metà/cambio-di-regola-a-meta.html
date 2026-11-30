@@ -447,6 +447,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
         // Solo dopo: animazioni
+        /*
         if (typeof Checkmark !== 'undefined') {
             try {
                 await Checkmark.show({ element: btn, size: 48, rise: 70, duration: 1600 });
@@ -454,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.warn('Checkmark animation failed:', err);
             }
         }
-
+        
         // Coriandoli solo alla fine del gioco (per averli a ogni round togli "isLastRound &&")
         if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
             try {
@@ -466,6 +467,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.warn('Confetti animation failed:', err);
             }
         }
+        */
+
+           // --- Solo dopo: animazioni ---
+            try {
+                // Coriandoli subito, senza aspettare la spunta e senza controllo del token
+                const confettiPromise = (justCompleted && isLastRound && typeof Confetti !== 'undefined')
+                    ? (async () => {
+                        playSound('wow');
+                        await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                        await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                        await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+                    })()
+                    : null;
+
+                if (typeof Checkmark !== 'undefined') {
+                    await Checkmark.show({ element: btn, size: 48, rise: 70, duration: 1600 });
+                }
+
+                if (confettiPromise) await confettiPromise;
+            } catch (err) {
+                console.warn('Animation failed:', err);
+            }
+
     }
 
     // --- Round ---

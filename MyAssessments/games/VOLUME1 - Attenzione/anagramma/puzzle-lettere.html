@@ -694,32 +694,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Aggiorna le carte esistenti sul posto: le transizioni CSS restano fluide
     // anche se il mouse è già sopra una carta.
-    /*
-    function syncSort(pop = []) {
-        Array.from(sortContainer.children).forEach((card, i) => {
-            applyCardState(card, i);
-            if (pop.includes(i)) {
-                card.classList.remove('swapped');
-                void card.offsetWidth; // riavvia l'animazione
-                card.classList.add('swapped');
-            }
-        });
-    }
-    */
-    /*
-    function syncSort(pop = []) {
-        Array.from(sortContainer.children).forEach((card, i) => {
-            applyCardState(card, i);
-            if (pop.includes(i)) {
-                const isWrong = current[i] !== expected[i];
-                card.classList.remove('swapped', 'shake');
-                void card.offsetWidth; // restart the animation
-                card.classList.add(isWrong ? 'shake' : 'swapped');
-            }
-        });
-    }
-    */
-
     function syncSort(pop = []) {
         // Wrong move = neither swapped card landed in its correct position
         const wrongMove = pop.length > 0 && pop.every(i => current[i] !== expected[i]);

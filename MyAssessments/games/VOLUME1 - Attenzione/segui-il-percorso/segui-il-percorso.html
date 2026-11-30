@@ -678,11 +678,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // Solo tasto sinistro del mouse: il click destro/centrale non deve contare come aiuto
         if (e && e.pointerType === 'mouse' && e.button !== 0) return;
         isPeeking = true;
-
         if (e && e.pointerId && revealBtn) {
             try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
         }
-
+        playSound('help');
         revealCount++;
         updateRevealDisplay();
 
@@ -701,17 +700,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* ---------- ANIMATIONS ---------- */
+    /*
     async function playAnimations(element, isFinal) {
         if (typeof Checkmark !== 'undefined') {
             try {
+
+                if(isFinal)
+                    playSound('next_round');
+                else
+                    playSound('correct');
+
                 await Checkmark.show({ element, size: 48, rise: 70, duration: 1600 });
             } catch (err) {
                 console.warn('Checkmark animation failed:', err);
             }
         }
-
         if (isFinal && typeof Confetti !== 'undefined') {
             try {
+                playSound('wow');
                 await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
                 await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
                 await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -719,6 +725,46 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.warn('Confetti animation failed:', err);
             }
         }
+    }
+    */
+
+    /* ---------- ANIMATIONS ---------- */
+    async function playAnimations(element, isFinal) {
+        const tasks = [];
+
+        // Checkmark (starts immediately)
+        if (typeof Checkmark !== 'undefined') {
+            playSound(isFinal ? 'next_round' : 'correct');
+            tasks.push(
+                (async () => {
+                    try {
+                        await Checkmark.show({ element, size: 48, rise: 70, duration: 1600 });
+                    } catch (err) {
+                        console.warn('Checkmark animation failed:', err);
+                    }
+                })()
+            );
+        }
+
+        // Confetti (starts at the same time, without waiting for the checkmark)
+        if (isFinal && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            tasks.push(
+                (async () => {
+                    try {
+                        await Promise.all([
+                            Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 }),
+                            Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 }),
+                            Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 })
+                        ]);
+                    } catch (err) {
+                        console.warn('Confetti animation failed:', err);
+                    }
+                })()
+            );
+        }
+
+        await Promise.all(tasks);
     }
 
     /* ---------- ROUNDS ---------- */
