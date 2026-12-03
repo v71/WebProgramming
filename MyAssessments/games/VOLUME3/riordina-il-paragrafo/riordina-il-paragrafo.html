@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riordina il paragrafo</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        /* Icona del pulsante Aiuto: contorno sottile, ferma in hover/focus/active */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+
+        /* Area di gioco: altezza massima fissa */
+        #game-area {
+            max-height: 450px;
+            overflow-y: auto;
+        }
+
+        .frame {
+            width: 100%;
+            opacity: 1;
+        }
+        .frame.fade-out { opacity: 0; transition: opacity 0.25s ease; }
+        .frame.fade-in  { opacity: 1; transition: opacity 0.35s ease; }
+
+        .main {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        /* Righe: la frase è un pulsante che contiene il numero di posizione */
+        .rows {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .row {
+            display: flex;
+            align-items: stretch;
+            gap: 12px;
+        }
+        /* Cerchio numerato, come i numeri di "Indovina dagli indizi" (.clue-num) */
+        .pos-badge {
+            flex: 0 0 auto;
+            width: 2.14rem;
+            height: 2.14rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.19rem;
+            font-weight: 700;
+            color: var(--text);
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 50%;
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+
+        .sent-btn {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 0.8em;
+            min-height: 64px;
+            padding: 0.5em 1em;
+            font-size: 1.25rem;
+            line-height: 1.3;
+            text-align: left;
+        }
+
+        /* Riepilogo finale */
+        #summary-screen { max-width: 800px; }
+        #summary-screen .summary-table { font-size: 0.95rem; }
+
+        @media (max-width: 700px) {
+            .cool-btn { font-size: 1.1rem; padding: 10px 20px; }
+            .pos-badge { width: 1.9rem; height: 1.9rem; font-size: 1rem; }
+            .sent-btn { font-size: 1.05rem; min-height: 56px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Riordina il paragrafo</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Tieni premuto per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (contenuto disegnato da frame()) -->
+    <div id="game-area"></div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Errori</th>
+                    <th>Tempo</th>
+                    <th>Aiuti</th>
+                    <th>%</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DATA_URL = 'riordina-il-paragrafo.json';
+    const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
+    const MIN_SENTENCES = 2;
+    const MAX_SENTENCES = 6;
+
+    // Parametri del punteggio
+    const SCORING = {
+        helpPenalty: 10,      // punti % persi per ogni aiuto
+        mistakePenalty: 25    // punti % persi per ogni scambio che non sistema nessuna frase
+    };
+
+    const NEXT_DELAY = 900;    // ms di pausa a round completato prima del successivo
+    const WRONG_DELAY = 700;   // ms in cui le frasi sbagliate restano rosse
+
+    const INSTRUCTION_TEXT = 'Scambia le frasi per formare un paragrafo coerente, con inizio, sviluppo e conclusione.';
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let revealCount = 0;
+    let mistakes = 0;
+    let isGameLoading = true;
+    let roundActive = false;
+    let isBusy = false;        // true mentre le frasi sbagliate sono in evidenza
+    let helpOn = false;        // true mentre l'aiuto mostra l'ordine giusto
+    let order = [];            // order[posizione] = indice della frase (nell'ordine corretto del JSON)
+    let locked = [];           // locked[posizione] = true se la frase è al posto giusto
+    let selected = null;       // posizione della frase selezionata per lo scambio
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // Elementi creati da buildFrame() / renderRound()
+    let frameEl, slotEl;
+    let slots = [];   // [{ row, badge, text, btn }] una per posizione
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Costruzione interfaccia ---
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // Ordine iniziale mescolato, con nessuna frase già al posto giusto
+    function scrambledOrder(n) {
+        let a;
+        do { a = shuffle([...Array(n).keys()]); } while (a.some((v, i) => v === i));
+        return a;
+    }
+
+    // Disegna un blocco centrale "main" nell'area di gioco
+    function frame({ main }) {
+        gameArea.replaceChildren();
+        const f = el('div', 'frame');
+        const m = el('div', 'main');
+        main.forEach(node => m.appendChild(node));
+        f.appendChild(m);
+        gameArea.appendChild(f);
+        return f;
+    }
+
+    function buildFrame() {
+        slotEl = el('div', 'main-slot');
+        slotEl.style.display = 'contents';
+        frameEl = frame({ main: [slotEl] });
+    }
+
+    // Dissolvenza: 250 ms fuori, cambio contenuto, 350 ms dentro
+    function transitionTo(fn) {
+        return new Promise(resolve => {
+            frameEl.classList.remove('fade-in');
+            frameEl.classList.add('fade-out');
+            setTimeout(() => {
+                fn();
+                frameEl.classList.remove('fade-out');
+                frameEl.classList.add('fade-in');
+                setTimeout(resolve, 350);
+            }, 250);
+        });
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio: 100% meno la penalità per errori e aiuti ---
+    function computePercent(wrongTries, helps) {
+        const value = 100 - wrongTries * SCORING.mistakePenalty - helps * SCORING.helpPenalty;
+        return Math.min(100, Math.max(0, Math.round(value)));
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, opts = {}) {
+        const td = document.createElement('td');
+        if (opts.bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+        return td;
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        summaryTbody.replaceChildren();
+        results.forEach((r, i) => {
+            const row = document.createElement('tr');
+            addCell(row, String(i + 1));
+
+            const mistakesCell = addCell(row, String(r.mistakes));
+            mistakesCell.style.fontWeight = '700';
+            mistakesCell.style.color = r.mistakes ? 'var(--wrong)' : 'var(--accent-3)';
+
+            addCell(row, `${r.seconds}s`);
+            addCell(row, String(r.helps));
+            addCell(row, `${r.percent}%`, { bold: true });
+            summaryTbody.appendChild(row);
+        });
+
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        const average = results.length
+            ? Math.min(100, Math.max(0, Math.round(sum('percent') / results.length)))
+            : 0;
+        summaryTotals.innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Errori Totali: <strong>${sum('mistakes')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('helps')}</strong></div>
+            <div>Media: <strong>${average}%</strong></div>
+        `;
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        if (instructionBanner) instructionBanner.textContent = message;
+    }
+
+    // --- Righe delle frasi ---
+    // Disegna ogni posizione: con help = true mostra la frase giusta per quella posizione
+    function paint(help) {
+        const round = rounds[roundIndex];
+        slots.forEach((s, i) => {
+            s.text.textContent = round.sentences[help ? i : order[i]];
+            s.btn.classList.toggle('help-correct', help && !locked[i]);
+            s.btn.classList.toggle('selected', locked[i] || (!help && selected === i));
+            s.btn.classList.toggle('locked', locked[i]);
+            s.btn.style.pointerEvents = locked[i] ? 'none' : '';
+        });
+    }
+
+    function renderRound(round) {
+        slotEl.replaceChildren();
+        order = scrambledOrder(round.sentences.length);
+        locked = round.sentences.map(() => false);
+        selected = null;
+
+        const rowsEl = el('div', 'rows');
+        slots = round.sentences.map((_, i) => {
+            const row = el('div', 'row');
+            const btn = el('button', 'grid-button sent-btn');
+            btn.type = 'button';
+            const badge = el('span', 'pos-badge', String(i + 1));
+            const text = el('span', 'sent-text');
+            btn.append(badge, text);
+            btn.addEventListener('click', () => onSlotClick(i));
+            row.appendChild(btn);
+            rowsEl.appendChild(row);
+            return { row, badge, text, btn };
+        });
+        slotEl.appendChild(rowsEl);
+        paint(false);
+    }
+
+    // Primo clic: seleziona (verde). Secondo clic su un'altra frase: se almeno una va al posto giusto le due si scambiano
+    // e quella giusta resta verde e bloccata; se nessuna è giusta non cambia nulla, scuotono in rosso e tornano normali.
+    function onSlotClick(i) {
+        if (!roundActive || isGameLoading || isBusy || helpOn || locked[i]) return;
+
+        if (selected === null) { selected = i; paint(false); return; }
+        if (selected === i)    { selected = null; paint(false); return; }
+
+        const a = selected, b = i;
+        selected = null;
+
+        // La frase in b andrebbe al posto a? E quella in a al posto b?
+        const aFits = order[b] === a;
+        const bFits = order[a] === b;
+
+        // Scambio sbagliato: nessuno scambio, le due frasi scuotono in rosso e tornano allo stato normale
+        if (!aFits && !bFits) {
+            mistakes++;
+            paint(false);
+            isBusy = true;
+            [a, b].forEach(j => {
+                const btn = slots[j].btn;
+                btn.classList.remove('error');
+                void btn.offsetWidth;
+                btn.classList.add('error');
+            });
+            setTimeout(() => {
+                [a, b].forEach(j => slots[j].btn.classList.remove('error'));
+                isBusy = false;
+            }, WRONG_DELAY);
+            return;
+        }
+
+        // Scambio giusto: le frasi si scambiano; quella finita al posto giusto resta selezionata (verde, bloccata),
+        // l'eventuale altra torna allo stato normale
+        [order[a], order[b]] = [order[b], order[a]];
+        if (aFits) locked[a] = true;
+        if (bFits) locked[b] = true;
+        paint(false);
+
+        if (locked.every(Boolean)) finishRound();
+    }
+
+    function finishRound() {
+        roundActive = false;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+
+        results.push({
+            mistakes,
+            seconds: elapsedSeconds,
+            helps: revealCount,
+            percent: computePercent(mistakes, revealCount)
+        });
+        setOverallProgress(roundIndex + 1);
+
+        const isLastRound = roundIndex >= rounds.length - 1;
+        setTimeout(() => {
+            if (isLastRound) showSummaryScreen();
+            else transitionTo(() => loadRound(roundIndex + 1));
+        }, NEXT_DELAY);
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        revealCount = 0;
+        mistakes = 0;
+        isBusy = false;
+        helpOn = false;
+        renderRound(round);
+
+        updateCounters();
+        setOverallProgress(roundIndex);
+        startElapsedTimer();
+        roundActive = true;
+    }
+
+    async function initGame() {
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+
+            const response = await fetch(DATA_URL);
+            if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            // sentences = frasi nell'ordine CORRETTO (il gioco le mescola)
+            const isValidRound = r =>
+                r &&
+                Array.isArray(r.sentences) &&
+                r.sentences.length >= MIN_SENTENCES && r.sentences.length <= MAX_SENTENCES &&
+                r.sentences.every(t => typeof t === 'string' && t.trim() !== '');
+
+            rounds = data.rounds.filter(isValidRound).map(r => ({
+                sentences: r.sentences.slice()
+            }));
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+            instructionBanner.textContent = INSTRUCTION_TEXT;
+
+            buildFrame();
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${DATA_URL}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto: ogni posizione mostra la frase giusta, al rilascio torna l'ordine attuale) ---
+    function hideHelp() {
+        if (!helpOn) return;
+        helpOn = false;
+        paint(false);
+    }
+
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (!roundActive || isGameLoading || isBusy || helpOn) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            revealCount++;
+            updateCounters();
+            helpOn = true;
+            paint(true);
+        };
+
+        const endHelpUi = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            hideHelp();
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            endHelpUi(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+    }
+
+    initGame();
+});
+</script>
+
+</body>
+</html>

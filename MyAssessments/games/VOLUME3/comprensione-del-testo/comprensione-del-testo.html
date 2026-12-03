@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprensione del testo</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        /* Icona dei pulsanti Aiuto / Verifica: contorno sottile, ferma in hover/focus/active */
+        :is(#reveal-btn, #verify-btn) .fa,
+        :is(#reveal-btn, #verify-btn):hover .fa,
+        :is(#reveal-btn, #verify-btn):focus .fa,
+        :is(#reveal-btn, #verify-btn):active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+
+        #verify-btn:disabled { opacity: 0.5; }
+
+        /* Area di gioco: altezza massima fissa. Il contenuto viene rimpicciolito
+           (vedi fitToArea) finché non ci sta, quindi lo scroll è solo di emergenza */
+        #game-area {
+            max-height: 450px;
+            overflow-y: auto;
+        }
+
+        /* Frame / zone. --scale è regolata da fitToArea(): tutte le misure interne sono in em */
+        .frame {
+            width: 100%;
+            opacity: 1;
+            font-size: calc(1rem * var(--scale, 1));
+        }
+        .frame.fade-out { opacity: 0; transition: opacity 0.25s ease; }
+        .frame.fade-in  { opacity: 1; transition: opacity 0.35s ease; }
+
+        .main {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 0.7em;
+        }
+
+        .slot {
+            display: flex;
+            flex-direction: column;
+            gap: 0.7em;
+        }
+
+        /* Scheda con il testo da leggere */
+        .text-card {
+            padding: 0.8em 1.1em;
+            font-size: 1.3em;
+            line-height: 1.5;
+            text-align: left;
+            color: var(--text);
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+
+        /* Aiuto: le parti del testo che contengono le risposte, finché il pulsante è premuto */
+        .text-card .ev {
+            border-radius: 6px;
+            padding: 0 2px;
+            transition: background 0.15s ease;
+        }
+        .text-card.help-on .ev {
+            background: var(--grid-btn-help);
+            box-shadow: 0 0 0 2px var(--grid-btn-help-border-color);
+        }
+
+        /* Domanda + campo di risposta */
+        .qa {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            align-items: center;
+            column-gap: 0.7em;
+            row-gap: 0.25em;
+        }
+        .q-badge {
+            grid-row: 2;
+            grid-column: 1;
+            align-self: center;
+            width: 1.8em;
+            height: 1.8em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15em;
+            font-weight: 700;
+            color: var(--text);
+            background: var(--default-btn);
+            border: 2px solid var(--border);
+            border-radius: 50%;
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+        .q-badge.ok { background: var(--accent-3); }
+        .q-badge.ko { background: var(--wrong); }
+        .qa .q-prompt { grid-row: 1; grid-column: 2; align-self: center; }
+        .qa .game-select { grid-row: 2; grid-column: 2; }
+        .q-prompt {
+            margin: 0;
+            font-size: 1.15em;
+            line-height: 1.2;
+            color: var(--accent);
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+        .qa.shake { animation: buttonErrorShake 0.45s ease; }
+
+        /* Campo di risposta (stesso stile di .game-select in "Coerenza della frase") */
+        .game-select {
+            width: 100%;
+            height: 2.5em;
+            padding: 0 0.7em;
+            font-size: 1.1em;
+            font-family: inherit;
+            color: var(--text);
+            background-color: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            outline: none;
+            box-shadow: var(--shadow-sm);
+            transition: background 0.3s ease, border-color 0.3s ease;
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+        .game-select::placeholder { color: #ffffff; opacity: 1; }
+        .game-select:hover {
+            border-color: var(--grid-btn-hovered-border-color);
+            background: var(--grid-btn-hovered);
+            color: var(--grid-btn-hovered-text);
+            box-shadow: var(--shadow-md);
+        }
+        .game-select:focus { border-color: var(--grid-btn-hovered-border-color); }
+
+        /* Esito del Verifica: solo verde/rosso, la soluzione non viene mostrata */
+        .game-select.ok,
+        .game-select.ok:hover {
+            background: var(--grid-btn-selected);
+            color: var(--grid-btn-selected-color);
+            border-color: var(--grid-btn-selected-border-color);
+        }
+        .game-select.ko,
+        .game-select.ko:hover {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--wrong);
+            border-color: var(--wrong);
+        }
+
+        /* Riepilogo finale: più largo per ospitare la tabella */
+        #summary-screen { max-width: 960px; }
+        #summary-screen .summary-table { font-size: 0.95rem; }
+        #summary-screen .summary-table td div { margin: 2px 0; }
+
+        @media (max-width: 700px) {
+            .cool-btn { font-size: 1.1rem; padding: 10px 20px; }
+            .text-card { font-size: 1.05em; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Comprensione del testo</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Tieni premuto per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (contenuto disegnato da frame()) -->
+    <div id="game-area"></div>
+
+    <!-- VERIFICA (sotto l'area di gioco) -->
+    <div class="controls" id="verify-controls">
+        <button id="verify-btn" class="cool-btn">
+            <i class="fa fa-check"></i>
+            <span class="btn-text">Verifica</span>
+        </button>
+    </div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Le tue risposte</th>
+                    <th>Tempo</th>
+                    <th>Aiuti</th>
+                    <th>%</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DATA_URL = 'comprensione-del-testo.json';
+    const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
+    const MARK_RE = /\[\[([A-Z]):(.+?)\]\]/g;   // [[A:testo]] = parte del testo che contiene la risposta A
+
+    // Parametri del punteggio
+    const SCORING = {
+        helpPenalty: 10       // punti % persi per ogni aiuto
+    };
+
+    // Dimensioni: l'area di gioco ha max-height 450px; se il contenuto non ci sta si riduce --scale
+    const FIT = { maxScale: 1, minScale: 0.6, step: 0.04 };
+
+    const INSTRUCTION_TEXT = 'Leggi il testo e rispondi alle tre domande: una sull\'informazione esplicita, una sull\'inferenza e un riassunto in una frase.';
+
+    // Modalità del pulsante in alto: aiuto / testo successivo / fine
+    const BUTTON_MODES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo testo' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let revealCount = 0;
+    let isGameLoading = true;
+    let roundActive = false;
+    let buttonMode = 'help';  // 'help' | 'next' | 'done'
+    let isTransitioning = false;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const actionControls = document.getElementById('action-controls');
+    const verifyControls = document.getElementById('verify-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const verifyBtn = document.getElementById('verify-btn');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls, verifyControls
+    ];
+
+    // Elementi creati da buildFrame() / renderRound()
+    let frameEl, slotEl, textCardEl;
+    let qaRows = [];   // [{ row, badge, input }]
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Pulsante in alto: help / next / done ---
+    function setButtonState(mode) {
+        buttonMode = mode;
+        const { icon, text } = BUTTON_MODES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...Object.values(BUTTON_MODES).map(m => m.icon));
+            btnIcon.classList.add(icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = text;
+    }
+
+    // --- Costruzione interfaccia ---
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    // Disegna un blocco centrale "main" nell'area di gioco
+    function frame({ main }) {
+        gameArea.replaceChildren();
+        const f = el('div', 'frame');
+        const m = el('div', 'main');
+        main.forEach(node => m.appendChild(node));
+        f.appendChild(m);
+        gameArea.appendChild(f);
+        return f;
+    }
+
+    function buildFrame() {
+        slotEl = el('div', 'slot');
+        frameEl = frame({ main: [slotEl] });
+    }
+
+    // Dissolvenza: 250 ms fuori, cambio contenuto, 350 ms dentro
+    function transitionTo(fn) {
+        return new Promise(resolve => {
+            frameEl.classList.remove('fade-in');
+            frameEl.classList.add('fade-out');
+            setTimeout(() => {
+                fn();
+                frameEl.classList.remove('fade-out');
+                frameEl.classList.add('fade-in');
+                setTimeout(resolve, 350);
+            }, 250);
+        });
+    }
+
+    // Riduce le etichette (--scale) finché il contenuto sta nei 450px dell'area di gioco
+    function fitToArea() {
+        let scale = FIT.maxScale;
+        frameEl.style.setProperty('--scale', scale);
+        while (gameArea.scrollHeight > gameArea.clientHeight && scale > FIT.minScale) {
+            scale = Math.round((scale - FIT.step) * 100) / 100;
+            frameEl.style.setProperty('--scale', scale);
+        }
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Confronto delle risposte ---
+    // Minuscolo, senza accenti né punteggiatura, spazi singoli
+    function normalize(s) {
+        return String(s)
+            .toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9\s]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    // Corretta se contiene una delle espressioni in "answers"
+    // oppure, per ogni gruppo di "keywords", almeno una parola che inizia con una delle radici
+    function isCorrect(typed, q) {
+        const t = normalize(typed);
+        if (!t) return false;
+        const padded = ' ' + t + ' ';
+        if (q.answers.some(a => padded.includes(' ' + normalize(a) + ' '))) return true;
+        if (!q.keywords.length) return false;
+        const words = t.split(' ');
+        return q.keywords.every(group =>
+            group.some(k => words.some(w => w.startsWith(normalize(k))))
+        );
+    }
+
+    // --- Punteggio: % di risposte corrette del round, meno la penalità degli aiuti ---
+    function computePercent(correctCount, total, helps) {
+        const value = (total ? (correctCount / total) * 100 : 0) - helps * SCORING.helpPenalty;
+        return Math.min(100, Math.max(0, Math.round(value)));
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, opts = {}) {
+        const td = document.createElement('td');
+        if (opts.bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+        return td;
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        summaryTbody.replaceChildren();
+        results.forEach((r, i) => {
+            const row = document.createElement('tr');
+            addCell(row, String(i + 1));
+
+            // Solo le risposte date (verdi/rosse): non rivela le soluzioni
+            const answersCell = addCell(row, '');
+            r.answers.forEach((a, k) => {
+                const line = document.createElement('div');
+                line.textContent = `${r.labels[k]}: ${a}`;
+                line.style.fontWeight = '700';
+                line.style.color = r.correct[k] ? 'var(--accent-3)' : 'var(--wrong)';
+                answersCell.appendChild(line);
+            });
+
+            addCell(row, `${r.seconds}s`);
+            addCell(row, String(r.helps));
+            addCell(row, `${r.percent}%`, { bold: true });
+            summaryTbody.appendChild(row);
+        });
+
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        const average = results.length
+            ? Math.min(100, Math.max(0, Math.round(sum('percent') / results.length)))
+            : 0;
+        summaryTotals.innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Aiuti Totali: <strong>${sum('helps')}</strong></div>
+            <div>Media: <strong>${average}%</strong></div>
+        `;
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        if (instructionBanner) instructionBanner.textContent = message;
+    }
+
+    // --- Testo + domande ---
+    // Le parti marcate [[X:...]] sono evidenziate solo mentre l'aiuto è premuto
+    function renderText(round) {
+        textCardEl = el('div', 'text-card');
+        round.parts.forEach(p => {
+            textCardEl.appendChild(p.label
+                ? el('span', 'ev ev-' + p.label, p.text)
+                : document.createTextNode(p.text));
+        });
+        return textCardEl;
+    }
+
+    function renderQuestions(round) {
+        qaRows = round.questions.map((q, k) => {
+            const row = el('div', 'qa');
+            const badge = el('div', 'q-badge', q.label);
+            const prompt = el('p', 'q-prompt', q.prompt);
+
+            const input = el('input', 'game-select');
+            input.type = 'text';
+            input.maxLength = 120;
+            input.autocomplete = 'off';
+            input.autocapitalize = 'off';
+            input.spellcheck = false;
+            input.placeholder = 'Scrivi qui la risposta...';
+            input.setAttribute('aria-label', `Risposta ${q.label}`);
+            input.addEventListener('keydown', e => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                // Invio: passa al campo successivo, sull'ultimo verifica
+                if (k < qaRows.length - 1) qaRows[k + 1].input.focus({ preventScroll: true });
+                else verify();
+            });
+
+            row.append(badge, prompt, input);
+            return { row, badge, input };
+        });
+    }
+
+    function renderRound(round) {
+        slotEl.replaceChildren();
+        slotEl.appendChild(renderText(round));
+        renderQuestions(round);
+        qaRows.forEach(r => slotEl.appendChild(r.row));
+        fitToArea();
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        revealCount = 0;
+        renderRound(round);
+        verifyBtn.disabled = false;
+        setButtonState('help');
+
+        updateCounters();
+        setOverallProgress(roundIndex);
+        startElapsedTimer();
+        roundActive = true;
+        qaRows[0].input.focus({ preventScroll: true });
+    }
+
+    function verify() {
+        if (!roundActive || isGameLoading) return;
+
+        // Tutti i campi vanno compilati: scuote la prima riga vuota e aspetta
+        const empty = qaRows.find(r => !r.input.value.trim());
+        if (empty) {
+            empty.row.classList.remove('shake');
+            void empty.row.offsetWidth;
+            empty.row.classList.add('shake');
+            empty.input.focus({ preventScroll: true });
+            return;
+        }
+
+        roundActive = false;
+        verifyBtn.disabled = true;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+        hideHelpHighlight();
+
+        const round = rounds[roundIndex];
+        const typed = qaRows.map(r => r.input.value.trim());
+        const correct = round.questions.map((q, k) => isCorrect(typed[k], q));
+        const correctCount = correct.filter(Boolean).length;
+
+        results.push({
+            labels: round.questions.map(q => q.label),
+            answers: typed,
+            correct,
+            seconds: elapsedSeconds,
+            helps: revealCount,
+            percent: computePercent(correctCount, correct.length, revealCount)
+        });
+
+        // Solo verde/rosso: la soluzione non viene mai mostrata
+        qaRows.forEach((r, k) => {
+            const cls = correct[k] ? 'ok' : 'ko';
+            r.input.readOnly = true;
+            r.input.classList.add(cls);
+            r.badge.classList.add(cls);
+        });
+        setOverallProgress(roundIndex + 1);
+
+        // Il pulsante in alto diventa "Prossimo testo" (o "Fatto" all'ultimo round)
+        const isLastRound = roundIndex >= rounds.length - 1;
+        setButtonState(isLastRound ? 'done' : 'next');
+        revealBtn.focus({ preventScroll: true });
+    }
+
+    // Clic sul pulsante in alto quando non è in modalità aiuto
+    function onActionClick() {
+        if (isGameLoading || isTransitioning) return;
+
+        if (buttonMode === 'next') {
+            isTransitioning = true;
+            transitionTo(() => loadRound(roundIndex + 1)).then(() => {
+                isTransitioning = false;
+            });
+        } else if (buttonMode === 'done') {
+            showSummaryScreen();
+        }
+    }
+
+    // Trasforma "testo [[A:parte]] testo" in [{text, label}]
+    function parseText(raw) {
+        const parts = [];
+        let last = 0;
+        for (const m of raw.matchAll(MARK_RE)) {
+            if (m.index > last) parts.push({ text: raw.slice(last, m.index), label: null });
+            parts.push({ text: m[2], label: m[1] });
+            last = m.index + m[0].length;
+        }
+        if (last < raw.length) parts.push({ text: raw.slice(last), label: null });
+        return parts;
+    }
+
+    async function initGame() {
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+
+            const response = await fetch(DATA_URL);
+            if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            // text = testo con parti marcate [[A:...]]; questions = domande con "answers" e/o "keywords"
+            const isValidQuestion = q =>
+                q &&
+                typeof q.label === 'string' && q.label.trim() !== '' &&
+                typeof q.prompt === 'string' && q.prompt.trim() !== '' &&
+                ((Array.isArray(q.answers) && q.answers.length > 0) ||
+                 (Array.isArray(q.keywords) && q.keywords.length > 0)) &&
+                (q.answers || []).every(a => typeof a === 'string' && a.trim() !== '') &&
+                (q.keywords || []).every(g => Array.isArray(g) && g.length > 0 &&
+                    g.every(k => typeof k === 'string' && k.trim() !== ''));
+
+            const isValidRound = r =>
+                r &&
+                typeof r.text === 'string' && r.text.trim() !== '' &&
+                Array.isArray(r.questions) && r.questions.length > 0 &&
+                r.questions.every(isValidQuestion);
+
+            rounds = data.rounds.filter(isValidRound).map(r => ({
+                parts: parseText(r.text),
+                questions: r.questions.map(q => ({
+                    label: q.label,
+                    prompt: q.prompt,
+                    answers: q.answers || [],
+                    keywords: q.keywords || []
+                }))
+            }));
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) {
+                for (let i = rounds.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [rounds[i], rounds[j]] = [rounds[j], rounds[i]];
+                }
+            }
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+            instructionBanner.textContent = INSTRUCTION_TEXT;
+
+            buildFrame();
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${DATA_URL}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto: le parti del testo con le risposte vengono evidenziate) ---
+    function hideHelpHighlight() {
+        if (textCardEl) textCardEl.classList.remove('help-on');
+    }
+
+    if (revealBtn) {
+        // L'aiuto funziona solo in modalità 'help' mentre il round è attivo
+        const showHelp = (e) => {
+            if (buttonMode !== 'help' || !roundActive || isGameLoading) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            revealCount++;
+            updateCounters();
+            textCardEl.classList.add('help-on');
+        };
+
+        const hideHelp = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            hideHelpHighlight();
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            hideHelp(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', onActionClick);
+    }
+
+    if (verifyBtn) verifyBtn.addEventListener('click', verify);
+
+    initGame();
+});
+</script>
+
+</body>
+</html>
