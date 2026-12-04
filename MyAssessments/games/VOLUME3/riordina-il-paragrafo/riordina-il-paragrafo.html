@@ -199,7 +199,12 @@ document.addEventListener('DOMContentLoaded', () => {
         mistakePenalty: 25    // punti % persi per ogni scambio che non sistema nessuna frase
     };
 
-    const NEXT_DELAY = 900;    // ms di pausa a round completato prima del successivo
+    // Modalità del pulsante in alto: aiuto / prossimo round / fine
+    const BUTTON_MODES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
     const WRONG_DELAY = 700;   // ms in cui le frasi sbagliate restano rosse
 
     const INSTRUCTION_TEXT = 'Scambia le frasi per formare un paragrafo coerente, con inizio, sviluppo e conclusione.';
@@ -217,6 +222,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let roundActive = false;
     let isBusy = false;        // true mentre le frasi sbagliate sono in evidenza
     let helpOn = false;        // true mentre l'aiuto mostra l'ordine giusto
+    let buttonMode = 'help';   // 'help' | 'next' | 'done'
+    let isTransitioning = false;
     let order = [];            // order[posizione] = indice della frase (nell'ordine corretto del JSON)
     let locked = [];           // locked[posizione] = true se la frase è al posto giusto
     let selected = null;       // posizione della frase selezionata per lo scambio
@@ -226,6 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const gameArea = document.getElementById('game-area');
     const actionControls = document.getElementById('action-controls');
     const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
     const revealsValueEl = document.getElementById('reveals-value');
     const roundValueEl = document.getElementById('round-value');
     const progressBarFill = document.getElementById('progress-bar-fill');
@@ -252,6 +260,32 @@ document.addEventListener('DOMContentLoaded', () => {
             if (el) el.style.display = visible ? '' : 'none';
         });
         if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Pulsante in alto: help / next / done ---
+    function setButtonState(mode) {
+        buttonMode = mode;
+        const { icon, text } = BUTTON_MODES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...Object.values(BUTTON_MODES).map(m => m.icon));
+            btnIcon.classList.add(icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = text;
+    }
+
+    // Clic sul pulsante in alto quando non è in modalità aiuto
+    function onActionClick() {
+        if (isGameLoading || isTransitioning) return;
+
+        if (buttonMode === 'next') {
+            isTransitioning = true;
+            transitionTo(() => loadRound(roundIndex + 1)).then(() => {
+                isTransitioning = false;
+            });
+        } else if (buttonMode === 'done') {
+            showSummaryScreen();
+        }
     }
 
     // --- Costruzione interfaccia ---
@@ -488,11 +522,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         setOverallProgress(roundIndex + 1);
 
+        // Il pulsante in alto diventa "Prossimo round" (o "Fatto" all'ultimo round)
         const isLastRound = roundIndex >= rounds.length - 1;
-        setTimeout(() => {
-            if (isLastRound) showSummaryScreen();
-            else transitionTo(() => loadRound(roundIndex + 1));
-        }, NEXT_DELAY);
+        setButtonState(isLastRound ? 'done' : 'next');
+        revealBtn.focus({ preventScroll: true });
     }
 
     // --- Round ---
@@ -505,6 +538,7 @@ document.addEventListener('DOMContentLoaded', () => {
         isBusy = false;
         helpOn = false;
         renderRound(round);
+        setButtonState('help');
 
         updateCounters();
         setOverallProgress(roundIndex);
@@ -570,7 +604,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (revealBtn) {
         const showHelp = (e) => {
-            if (!roundActive || isGameLoading || isBusy || helpOn) return;
+            if (buttonMode !== 'help' || !roundActive || isGameLoading || isBusy || helpOn) return;
 
             if (e && e.pointerId !== undefined) {
                 try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
@@ -615,6 +649,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.key === ' ' || e.key === 'Enter') endHelp(e);
         });
         revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', onActionClick);
     }
 
     initGame();
