@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puzzle di Lettere</title>
+
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* ---- The whole page fits the viewport: no scrolling ---- */
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            margin: 0;
+            overflow: hidden;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-sizing: border-box;
+            min-height: 0;              /* stylesheet.css sets min-height: 100vh */
+            padding: 6px 12px;
+        }
+        body > * { flex-shrink: 0; }
+
+        /* Compact headings and stats (sizes follow the viewport height) */
+        #game-title { font-size: clamp(1.3rem, 4.5vh, 2.4rem); margin: 0.1em 0; }
+        #game-stats { font-size: clamp(0.85rem, 2.3vh, 1.2rem); margin: 0.1em 0; }
+        #instruction-banner { font-size: clamp(0.95rem, 2.6vh, 1.4rem); margin: 0.2em 0; text-align: center; }
+        #hint-style { font-size: clamp(0.9rem, 2.4vh, 1.3rem); margin: 0.1em 0; text-align: center; }
+        #game-stats, #instruction-banner, #hint-style {
+            padding: clamp(3px, 0.8vh, 10px) clamp(12px, 2.5vh, 24px);
+            gap: clamp(10px, 2vh, 24px);
+        }
+        #action-controls { margin: 0.2em 0; min-height: 0; }
+
+        .progress-bar-container { margin-bottom: 60px; }   /* free space below the bar (keeps the game area the same size) */
+
+        .controls .cool-btn { padding-top: 0.25em; padding-bottom: 0.25em; font-size: clamp(1rem, 2.8vh, 1.5rem); }
+
+        /* Very short screens (e.g. phones in landscape): drop the least useful elements */
+        @media (max-height: 520px) {
+            #progress-title, #instruction-banner { display: none; }
+            #game-title { font-size: 1.1rem; }
+        }
+
+        /* The game area takes all the space that is left */
+        .section-wrapper {
+            flex: 1 1 auto;
+            min-height: 0;
+            margin-top: 6px;           /* gap between the help button / hint and the game area */
+            margin-bottom: 10px;        /* gap between the game area and the "Progresso" label */
+            width: 100%;
+            max-width: 1100px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #game-area { width: 100%; height: 100%; min-height: 0; }
+
+        /* The summary is its own screen: it may scroll inside itself, never the page */
+        #summary-screen { max-height: 100%; overflow-y: auto; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Visible only to screen readers */
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* ---- Round layout: options on top, word with the gap below ---- */
+        .round-layout {
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(8px, 2.5vh, 32px);
+        }
+
+        /* Picture of the word: takes the free vertical space, never overflows */
+        .image-box {
+            flex: 1 1 0;
+            min-height: 0;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .word-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 16px;
+            border: 2px solid var(--border);   /* thickness, style, color */
+        }
+
+        .options-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: clamp(8px, 1.8vh, 16px);
+            padding: clamp(8px, 1.8vh, 16px);
+            border: 2px solid var(--border);
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.18);
+        }
+
+        .option-btn {
+            min-width: clamp(90px, 14vh, 150px);
+            min-height: clamp(48px, 9vh, 84px);
+            padding: 0 clamp(12px, 2.5vh, 24px);
+            font-size: clamp(1.5rem, 5vh, 2.6rem);
+        }
+
+        .word-line {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(8px, 1.6vh, 14px);
+            font-size: clamp(2rem, min(9vw, 8vh), 4.6rem);
+            font-weight: 600;
+            line-height: 1;
+            color: var(--text);
+            text-shadow:
+                -2px -2px 0 #000,
+                 2px -2px 0 #000,
+                -2px  2px 0 #000,
+                 2px  2px 0 #000;
+        }
+
+        /* Letters sit slightly below the middle of their line box: lift them to match the gap box */
+        .word-part {
+            display: inline-block;
+            transform: translateY(-0.06em);
+        }
+
+        .gap-slot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: clamp(90px, 14vh, 150px);
+            height: 1.5em;
+            padding: 0 14px 0.12em; /* bottom padding lifts the chosen text to the visual center */
+            border: 3px solid #ffffff;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, 0.22);
+            transition: background 0.25s ease, border-color 0.25s ease;
+        }
+
+        .gap-slot.correct {
+            border-style: solid;
+            border-color: var(--grid-btn-selected-border-color);
+            background: var(--grid-btn-selected);
+        }
+
+        @media (max-width: 700px) {
+            .gap-slot { min-width: 80px; }
+        }
+
+        /* Original Help button look, kept from the previous version */
+        .cool-btn {
+            font-size: 1.5rem;
+            font-weight: 400;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+        }
+
+        #reveal-btn .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+        }
+
+        /* The icon stays still on hover, focus and press */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa,
+        #reveal-btn:hover #btn-icon,
+        #reveal-btn:hover i {
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+
+        .grid-button.no-hover:hover {
+            border-color: var(--border);
+            background: var(--default-btn);
+            color: var(--text);
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* While the error is showing, keep the red look even if hovered */
+        .grid-button.no-hover.error,
+        .grid-button.no-hover.error:hover {
+            border-color: var(--grid-btn-wrong-border-color);
+            background: var(--grid-btn-wrong);
+            color: var(--grid-btn-wrong-text);
+        }
+    </style>
+
+</head>
+<body>
+
+    <h1 id="game-title">Puzzle di Lettere</h1>
+
+    <div id="game-stats">
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <h3 id="instruction-banner">Caricamento...</h3>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o" aria-hidden="true"></i>
+            <span class="btn-text">Tieni premuto per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <h2 id="hint-style"></h2>
+
+    <!-- GAME AREA: empty on purpose, filled by renderRound() -->
+    <div id="puzzle-workspace" class="section-wrapper">
+        <div id="game-area"></div>
+    </div>
+
+    <!-- Screen-reader announcements (e.g. the completed word) -->
+    <div id="sr-status" class="sr-only" aria-live="polite" role="status"></div>
+
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill"></div>
+    </div>
+
+    <div id="summary-screen">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Tempo</th>
+                    <th>Mosse</th>
+                    <th>Aiuti</th>
+                    <th>Punti</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+    <script>
+    // --- Elements ---
+    const revealBtn = document.getElementById('reveal-btn');
+    const gameArea = document.getElementById('game-area');
+    const timeValueEl = document.getElementById('time-value');
+    const movesValueEl = document.getElementById('moves-value');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const puzzleWorkspace = document.getElementById('puzzle-workspace');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameTitle = document.getElementById('game-title');
+    const gameStats = document.getElementById('game-stats');
+    const actionControls = document.getElementById('action-controls');
+    const progressTitle = document.getElementById('progress-title');
+    const progressContainer = document.querySelector('.progress-bar-container');
+    const hintEl = document.getElementById('hint-style');
+    const btnIcon = document.getElementById('btn-icon');
+    const srStatus = document.getElementById('sr-status');
+
+    const DEFAULT_LABEL = 'Scegli il pulsante giusto per completare la parola';
+
+    // Help: a short tap keeps the answer visible for this long (ms); a long press shows it while held
+    const TAP_THRESHOLD_MS = 300;
+    const TAP_HELP_DURATION_MS = 2500;
+    // Score: the time penalty can never take away more than this
+    const MAX_TIME_PENALTY = 30;
+
+    const hiddenOnSummary = [
+        puzzleWorkspace, instructionBanner, gameStats, gameTitle,
+        progressTitle, progressContainer, actionControls, hintEl
+    ];
+
+    let roundValueEl = document.getElementById('round-value');
+    if (!roundValueEl && gameStats) {
+        const roundStat = document.createElement('span');
+        roundStat.innerHTML = 'Turno: <strong id="round-value">1 / 1</strong>';
+        gameStats.insertBefore(roundStat, gameStats.firstChild);
+        roundValueEl = roundStat.querySelector('strong');
+    }
+
+    // --- State ---
+    let currentRound = null;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let moveCount = 0;
+    let revealCount = 0;
+    let finalScore = 0;
+    let roundCompleted = false;
+    let buttonMode = 'help'; // 'help' | 'next' | 'done'
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+
+    // Safe wrapper: a missing or broken sound.js must never block the game
+    function safeSound(name) {
+        try {
+            if (typeof playSound === 'function') playSound(name);
+        } catch (err) {
+            console.warn('Sound failed:', err);
+        }
+    }
+
+    function announce(text) {
+        if (!srStatus) return;
+        srStatus.textContent = '';
+        // Small delay so the live region reliably re-announces
+        setTimeout(() => { srStatus.textContent = text; }, 50);
+    }
+
+    // =====================================================================
+    //  GAME MECHANISM: choose the right option to complete the word
+    // =====================================================================
+
+    // --- Round state ---
+    let helpUsed = false;
+    let gapEl = null;          // the empty box inside the word
+    let wordLineEl = null;     // the whole word (for assistive tech)
+    let optionButtons = [];    // the option buttons of the current round
+
+    function resetRoundState() {
+        helpUsed = false;
+        gapEl = null;
+        wordLineEl = null;
+        optionButtons = [];
+    }
+
+    function makePart(text) {
+        const el = document.createElement('span');
+        el.className = 'word-part';
+        el.textContent = text;
+        el.setAttribute('aria-hidden', 'true'); // the whole word is described on .word-line
+        return el;
+    }
+
+    // Build the round: option buttons on top, the word with the gap below.
+    function renderRound(round) {
+        gameArea.innerHTML = '';
+
+        const layout = document.createElement('div');
+        layout.className = 'round-layout';
+
+        const optionsRow = document.createElement('div');
+        optionsRow.className = 'options-row';
+        optionsRow.setAttribute('role', 'group');
+        optionsRow.setAttribute('aria-label', 'Opzioni');
+
+        shuffleArray(round.options).forEach(option => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'grid-button option-btn';
+            btn.textContent = option;
+            btn.addEventListener('click', () => onOptionPick(btn, option));
+            optionsRow.appendChild(btn);
+            optionButtons.push(btn);
+        });
+
+        wordLineEl = document.createElement('div');
+        wordLineEl.className = 'word-line';
+        wordLineEl.setAttribute('role', 'group');
+        wordLineEl.setAttribute(
+            'aria-label',
+            `Parola da completare: ${round.before || ''} spazio vuoto ${round.after || ''}`.replace(/\s+/g, ' ').trim()
+        );
+
+        gapEl = document.createElement('span');
+        gapEl.className = 'gap-slot';
+        gapEl.setAttribute('aria-hidden', 'true');
+
+        if (round.before) wordLineEl.appendChild(makePart(round.before));
+        wordLineEl.appendChild(gapEl);
+        if (round.after) wordLineEl.appendChild(makePart(round.after));
+
+        // Optional picture of the word (field "image" in the JSON), shown above the letters
+        if (round.image) {
+            const box = document.createElement('div');
+            box.className = 'image-box';
+            const img = document.createElement('img');
+            img.className = 'word-image';
+            img.src = round.image;
+            img.alt = round.alt || 'Immagine della parola';
+            img.draggable = false;
+            // If the file is missing, remove the box so the layout stays tidy
+            img.addEventListener('error', () => {
+                console.warn('Image not found:', round.image);
+                box.remove();
+            });
+            box.appendChild(img);
+            layout.appendChild(box);
+        }
+
+        layout.append(optionsRow, wordLineEl);
+        gameArea.appendChild(layout);
+    }
+
+    function playCheckmark(element) {
+        if (typeof Checkmark === 'undefined' || !element) return;
+        try {
+            Promise.resolve(Checkmark.show({ element, size: 48, rise: 70, duration: 1600 }))
+                .catch(err => console.warn('Checkmark animation failed:', err));
+        } catch (err) {
+            console.warn('Checkmark animation failed:', err);
+        }
+    }
+
+    function onOptionPick(btn, option) {
+        if (roundCompleted) return;
+
+        registerMove();
+
+        if (option === currentRound.answer) {
+            // Only the correct option ever appears in the gap
+            gapEl.textContent = option;
+            gapEl.classList.add('correct');
+            btn.classList.add('selected');
+            optionButtons.forEach(b => { b.disabled = true; });
+
+            // Announce the completed word to assistive tech
+            const fullWord = `${currentRound.before}${option}${currentRound.after}`;
+            wordLineEl.setAttribute('aria-label', `Parola completata: ${fullWord}`);
+            announce(`Corretto! ${fullWord}`);
+
+            safeSound('next_round');
+            playCheckmark(gapEl);
+            completeRound();
+        } else {
+            // Wrong: the gap stays empty, only the button shakes
+            safeSound('error');
+            clearTimeout(btn._errorTimer);
+            btn.classList.remove('error');
+            void btn.offsetWidth; // restart the shake animation
+            btn.classList.add('error', 'no-hover');
+            btn._errorTimer = setTimeout(() => {
+                btn.classList.remove('error');
+                // Keep the hover style off until the pointer leaves the button
+                if (btn.matches(':hover')) {
+                    btn.addEventListener('pointerleave', () => btn.classList.remove('no-hover'), { once: true });
+                } else {
+                    btn.classList.remove('no-hover');
+                }
+            }, 700);
+        }
+    }
+
+    // Help: highlights the correct option. The help is counted (and the sound played)
+    // once per round.
+    function showHelp() {
+        if (roundCompleted) return;
+        safeSound('help');
+        if (!helpUsed) {
+            helpUsed = true;
+            registerHelp();
+        }
+        const correctBtn = optionButtons.find(b => b.textContent === currentRound.answer);
+        if (correctBtn) correctBtn.classList.add('help-correct');
+    }
+
+    function hideHelp() {
+        optionButtons.forEach(b => b.classList.remove('help-correct'));
+    }
+
+    function registerMove() {
+        moveCount++;
+        updateMovesDisplay();
+    }
+
+    function registerHelp() {
+        revealCount++;
+        updateRevealsDisplay();
+    }
+
+    // Score: 100, minus 5 per wrong attempt, minus 10 for the help,
+    // minus 1 per 2 seconds (the time penalty is capped at MAX_TIME_PENALTY).
+    function computeScore() {
+        const wrongAttempts = Math.max(0, moveCount - 1);
+        const timePenalty = Math.min(MAX_TIME_PENALTY, Math.floor(elapsedSeconds / 2));
+        const raw = 100 - wrongAttempts * 5 - revealCount * 10 - timePenalty;
+        return Math.max(0, raw);
+    }
+
+    function completeRound() {
+        if (roundCompleted) return;
+        roundCompleted = true;
+        stopElapsedTimer();
+        cancelHelpHold();
+
+        finalScore = computeScore();
+        results.push({
+            text: currentRound.name,
+            seconds: elapsedSeconds,
+            moves: moveCount,
+            reveals: revealCount,
+            score: finalScore
+        });
+
+        setOverallProgress(roundIndex + 1);
+
+        const isLastRound = roundIndex >= rounds.length - 1;
+        setButtonMode(isLastRound ? 'done' : 'next');
+
+        // The option buttons are now disabled: move keyboard focus to the Next/Done button
+        if (revealBtn) revealBtn.focus({ preventScroll: true });
+
+        if (isLastRound) {
+            waitForProgressBar().then(() => playConfetti());
+        }
+    }
+
+    // =====================================================================
+    //  Shared infrastructure (rounds, timer, button, summary, loading)
+    // =====================================================================
+
+    const BUTTON_ICONS = ['fa-lightbulb-o', 'fa-arrow-right', 'fa-check'];
+
+    function setButtonIcon(iconClass) {
+        if (!btnIcon) return;
+        btnIcon.classList.remove(...BUTTON_ICONS);
+        btnIcon.classList.add(iconClass);
+    }
+
+    function setButtonMode(mode) {
+        buttonMode = mode;
+        const texts = {
+            help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per avere un aiuto!' },
+            next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+            done: { icon: 'fa-check',       text: 'Fatto' }
+        };
+        setButtonIcon(texts[mode].icon);
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = texts[mode].text;
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function updateTimerDisplay() {
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        elapsedSeconds = 0;
+        updateTimerDisplay();
+        elapsedTimerInterval = setInterval(() => {
+            elapsedSeconds++;
+            updateTimerDisplay();
+        }, 1000);
+    }
+
+    function updateMovesDisplay() {
+        if (movesValueEl) movesValueEl.textContent = moveCount;
+    }
+
+    function updateRevealsDisplay() {
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+    }
+
+    function updateRoundDisplay() {
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    function shuffleArray(array) {
+        const arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function waitForProgressBar() {
+        return new Promise(resolve => {
+            if (!progressBarFill) {
+                resolve();
+                return;
+            }
+            const finish = () => {
+                clearTimeout(fallback);
+                progressBarFill.removeEventListener('transitionend', onEnd);
+                resolve();
+            };
+            const onEnd = (e) => { if (e.propertyName === 'width') finish(); };
+            const fallback = setTimeout(finish, 700);
+            progressBarFill.addEventListener('transitionend', onEnd);
+        });
+    }
+
+    async function playConfetti() {
+        if (typeof Confetti === 'undefined') return;
+        try {
+            safeSound('wow');
+            await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
+            await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+            await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
+        } catch (err) {
+            console.warn('Confetti animation failed:', err);
+        }
+    }
+
+    function updateHint(hint) {
+        if (!hintEl) return;
+        hintEl.textContent = hint || '';
+        hintEl.style.display = hint ? '' : 'none';
+    }
+
+    function loadRound(index) {
+        roundIndex = index;
+        currentRound = rounds[roundIndex];
+        updateHint(currentRound.hint);
+
+        roundCompleted = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        updateMovesDisplay();
+        updateRevealsDisplay();
+        setButtonMode('help');
+
+        cancelHelpHold();
+        resetRoundState();
+        renderRound(currentRound);
+
+        updateRoundDisplay();
+        setOverallProgress(roundIndex);
+        startElapsedTimer();
+    }
+
+    // =====================================================================
+    //  Help / Next / Done button
+    //  - help mode, long press: the answer is shown only while the button is held
+    //  - help mode, short tap: the answer stays visible for a few seconds
+    //    (easier for people who cannot hold a button down)
+    //  - next / done mode: a normal click
+    // =====================================================================
+    let helpHeld = false;
+    let holdStartedAt = 0;
+    let helpTimer = null;
+
+    function startHold() {
+        if (buttonMode !== 'help' || roundCompleted || helpHeld) return;
+        clearTimeout(helpTimer);
+        helpHeld = true;
+        holdStartedAt = performance.now();
+        showHelp();
+    }
+
+    function endHold() {
+        if (!helpHeld) return;
+        helpHeld = false;
+        const heldFor = performance.now() - holdStartedAt;
+        if (heldFor < TAP_THRESHOLD_MS) {
+            // Short tap: keep the help visible for a moment
+            clearTimeout(helpTimer);
+            helpTimer = setTimeout(hideHelp, TAP_HELP_DURATION_MS);
+        } else {
+            hideHelp();
+        }
+    }
+
+    // Reset every help-related flag (used when a round ends or a new one starts)
+    function cancelHelpHold() {
+        helpHeld = false;
+        clearTimeout(helpTimer);
+        helpTimer = null;
+        hideHelp();
+    }
+
+    if (revealBtn) {
+        // Mouse / touch / pen
+        revealBtn.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            // Keep receiving pointerup even if the finger/cursor slides off the button
+            try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            startHold();
+        });
+        revealBtn.addEventListener('pointerup', endHold);
+        revealBtn.addEventListener('pointercancel', endHold);
+        revealBtn.addEventListener('lostpointercapture', endHold);
+
+        // Keyboard: hold Space or Enter (a quick press behaves like a tap)
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                if (buttonMode === 'help') {
+                    e.preventDefault();
+                    startHold();
+                }
+            }
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHold();
+        });
+        revealBtn.addEventListener('blur', endHold);
+
+        // Avoid the long-press context menu on mobile while holding
+        revealBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // "Next round" and "Done" still work with a normal click
+        revealBtn.addEventListener('click', () => {
+            if (buttonMode === 'next') {
+                loadRound(roundIndex + 1);
+            } else if (buttonMode === 'done') {
+                showSummaryScreen();
+            }
+        });
+    }
+
+    function addCell(row, text, bold = false) {
+        const td = document.createElement('td');
+        if (bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        hiddenOnSummary.forEach(el => { if (el) el.style.display = 'none'; });
+
+        if (summaryTbody) {
+            summaryTbody.innerHTML = '';
+            results.forEach(r => {
+                const row = document.createElement('tr');
+                addCell(row, r.text, true);
+                addCell(row, `${r.seconds}s`);
+                addCell(row, String(r.moves));
+                addCell(row, String(r.reveals));
+                addCell(row, String(r.score), true);
+                summaryTbody.appendChild(row);
+            });
+        }
+
+        if (summaryTotals) {
+            const sum = key => results.reduce((t, r) => t + r[key], 0);
+            summaryTotals.innerHTML = `
+                <div>Tempo: <strong>${sum('seconds')}s</strong></div>
+                <div>Mosse: <strong>${sum('moves')}</strong></div>
+                <div>Aiuti: <strong>${sum('reveals')}</strong></div>
+                <div>Punti: <strong>${sum('score')}</strong></div>
+            `;
+        }
+
+        if (summaryScreen) summaryScreen.style.display = 'block';
+    }
+
+    function showLoadError() {
+        stopElapsedTimer();
+        [puzzleWorkspace, gameStats, actionControls, progressTitle, progressContainer, hintEl]
+            .forEach(el => { if (el) el.style.display = 'none'; });
+        if (instructionBanner) {
+            instructionBanner.textContent = window.location.protocol === 'file:'
+                ? 'Impossibile caricare i round. Apri la pagina tramite un server locale (non file://).'
+                : 'Impossibile caricare i round.';
+        }
+    }
+
+    async function loadRounds() {
+        const param = new URLSearchParams(window.location.search).get('json');
+        const isSafe = param
+            && /^[\w\-./]+\.json$/i.test(param)
+            && !param.includes('..')
+            && !param.includes('//')
+            && !param.startsWith('/');
+        const jsonFile = isSafe ? param : 'set-1.json';
+
+        const response = await fetch(jsonFile);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+
+        const clean = s => String(s ?? '').trim().normalize('NFC');
+
+        // Each entry of "rounds" is one round. Every field in the entry is kept as-is
+        // on the round object, so the mechanism can read its own data from it.
+        // Round fields: before, after, options (2 or more), answer (text or index
+        // into the "options" array as written in the JSON), image (optional, relative path),
+        // alt (optional), hint (optional), name (optional).
+        const source = Array.isArray(data.rounds) ? data.rounds
+                     : Array.isArray(data.words) ? data.words : [];
+
+        const list = source.flat(Infinity)
+            .map((r, i) => {
+                if (!r || typeof r !== 'object') return null;
+
+                // Clean the options but keep positions, so a numeric "answer"
+                // always points at the option as written in the JSON
+                const rawOptions = (Array.isArray(r.options) ? r.options : []).map(clean);
+                const answer = typeof r.answer === 'number' ? rawOptions[r.answer] : clean(r.answer);
+
+                // Drop empty entries and duplicates
+                const options = [...new Set(rawOptions.filter(Boolean))];
+
+                if (options.length < 2 || !answer || !options.includes(answer)) {
+                    console.warn(`Round ${i + 1} skipped: it needs "options" (2 or more different values) and an "answer" that is one of them`, r);
+                    return null;
+                }
+                const before = clean(r.before);
+                const after = clean(r.after);
+
+                // Image: a relative path to a local picture file. Parent folders ("../../images/...")
+                // are allowed; absolute paths, URLs (no ":" allowed) and "//" are not.
+                const imageRaw = clean(r.image);
+                const imageOk = /^[\p{L}\p{N}_\-./ ]+\.(png|jpe?g|gif|webp|svg)$/iu.test(imageRaw)
+                    && !imageRaw.includes('//')
+                    && !imageRaw.startsWith('/');
+                if (imageRaw && !imageOk) console.warn(`Round ${i + 1}: invalid "image" path ignored`, imageRaw);
+
+                return {
+                    ...r,
+                    before,
+                    after,
+                    options,
+                    answer,
+                    hint: clean(r.hint),
+                    image: imageOk ? imageRaw : '',
+                    alt: clean(r.alt),
+                    name: clean(r.name ?? r.title) || `${before}${answer}${after}` || `Round ${i + 1}`
+                };
+            })
+            .filter(Boolean);
+        if (!list.length) throw new Error('Nessun round valido nel file');
+
+        if (data.title && gameTitle) {
+            gameTitle.textContent = data.title;
+            document.title = data.title;
+        }
+        if (instructionBanner) instructionBanner.textContent = data.label || DEFAULT_LABEL;
+
+        return list;
+    }
+
+    async function initGame() {
+        try {
+            rounds = await loadRounds();
+        } catch (err) {
+            console.error('Could not load rounds:', err);
+            showLoadError();
+            document.body.classList.add('loaded');
+            return;
+        }
+
+        results = [];
+        loadRound(0);
+        document.body.classList.add('loaded');
+    }
+
+    initGame();
+    </script>
+
+</body>
+</html>
