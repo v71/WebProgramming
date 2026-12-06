@@ -25,36 +25,39 @@
             gap: 16px;
         }
 
-        /* ---------- Pulsanti con immagine ---------- */
+        /* Colori delle caselle: cambia qui per cambiare l'aspetto di tutte le figure */
+:root {
+    --cell-bg: #fdf6e3;
+    --cell-hover-border: var(--accent);
+    --cell-error-bg: #fecaca;
+}
 
-        .grid-button {
-            width: 140px;
-            height: 140px;
-            border: 2px solid #000000;
-            border-radius: 12px;
-            background-color: var(--game-area-background);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            padding: 20px;
-            box-sizing: border-box;
-            transition:
-                background 0.2s ease,
-                border-color 0.2s ease,
-                transform 0.15s ease;
-        }
+/* ---------- Pulsanti con immagine ---------- */
+.grid-button {
+    width: 140px;
+    height: 140px;
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    background: var(--cell-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 20px;
+    box-sizing: border-box;
+    overflow: hidden;
+    transition: transform 0.2s ease, border-color 0.2s ease, background 0.3s ease;
+}
 
-        /* Ensures the PNG scales proportionally and stays centered */
-        .grid-button img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            pointer-events: none;
-        }
-
+/* Ensures the PNG scales proportionally and stays centered */
+.grid-button img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
+ 
         /* ---------- Gruppi di pulsanti ---------- */
-
         .button-grid {
             width: 100%;
             display: flex;
@@ -72,7 +75,7 @@
 
         /* Gruppo in basso (scelte interattive) */
         #bottom-grid .grid-button {
-            background: #7931b4;
+            background: #fdf6e3;
         }
 
         #bottom-grid .grid-button:hover:not(:disabled) {
@@ -87,14 +90,6 @@
             background: #ff9800;
             border-color: #000205;
         }
-
-        /*
-        #bottom-grid .grid-button.error {
-            animation: buttonErrorShake 0.45s ease;
-            border-color: var(--grid-btn-wrong-border-color, #ef4444);
-            background-color: rgba(239, 68, 68, 0.15);
-        }
-        */
 
         .button-grid .grid-button.help-correct {
             background: #4caf50 !important;
@@ -670,12 +665,6 @@ document.addEventListener('DOMContentLoaded', () => {
             isGameReady = false;
             stopElapsedTimer();
 
-            /*
-            const response = await fetch(DATA_URL);
-            if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-            const data = await response.json();
-            */
-
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');
                 return;
@@ -715,7 +704,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const showHelp = () => {
             if (isGameCompleted || !isGameReady) return;
             
-            playSound('help');
+            safePlay('help');
 
             revealCount++;
             updateRevealDisplay();
@@ -793,7 +782,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateMovesDisplay();
 
             if (buttons[index].value !== true) {
-                playSound('error');
+                safePlay('error');
                 button.classList.remove('error');
                 void button.offsetWidth; // riavvia l'animazione di shake
                 button.classList.add('error');
@@ -828,60 +817,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 setButtonState(isLastRound ? 'done' : 'next');
             }
 
-            /*
-            // Solo dopo: animazioni (non bloccano lo stato di gioco)
+            // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
+            // Coriandoli subito, in parallelo alla spunta (solo alla fine del gioco)
+            let confettiPromise = null;
+            if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
+                safePlay('wow');
+                confettiPromise = (async () => {
+                    await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                    await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                    await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+                })().catch(err => console.warn('Confetti animation failed:', err));
+            }
+
+            // Spunta (e suono corretto / next_round)
             if (typeof Checkmark !== 'undefined') {
                 try {
-
-                    if ( justCompleted){
-                        playSound('next_round');
-                     }
-                     else {
-                        playSound('correct');
-                     }
-
+                    safePlay(justCompleted ? 'next_round' : 'correct');
                     await Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
                 } catch (err) {
                     console.warn('Checkmark animation failed:', err);
                 }
             }
 
-            // Coriandoli solo alla fine del gioco (per averli a ogni round togli "isLastRound &&")
-            if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
-                try {
-                    playSound('wow');
-                    await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
-                    await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
-                    await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
-                } catch (err) {
-                    console.warn('Confetti animation failed:', err);
-                }
-            }
-                */
-
-                // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
-                // Coriandoli subito, in parallelo alla spunta (solo alla fine del gioco)
-                let confettiPromise = null;
-                if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
-                    playSound('wow');
-                    confettiPromise = (async () => {
-                        await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
-                        await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
-                        await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
-                    })().catch(err => console.warn('Confetti animation failed:', err));
-                }
-
-                // Spunta (e suono corretto / next_round)
-                if (typeof Checkmark !== 'undefined') {
-                    try {
-                        playSound(justCompleted ? 'next_round' : 'correct');
-                        await Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
-                    } catch (err) {
-                        console.warn('Checkmark animation failed:', err);
-                    }
-                }
-
-                if (confettiPromise) await confettiPromise;
+            if (confettiPromise) await confettiPromise;
 
         });
     });

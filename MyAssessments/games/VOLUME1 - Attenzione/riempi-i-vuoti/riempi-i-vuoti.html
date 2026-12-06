@@ -581,7 +581,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
         }
 
-        playSound('help');
+        safePlay('help');
 
         revealCount++;
         updateRevealsDisplay();
@@ -733,7 +733,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function playConfetti() {
         if (typeof Confetti === 'undefined') return;
         try {
-            playSound('wow');
+            safePlay('wow');
             await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -755,7 +755,7 @@ document.addEventListener('DOMContentLoaded', () => {
         addMove();
 
         if (!isCorrect) {
-            playSound('error');
+            safePlay('error');
             ddMisses++;
             targetBlank.classList.remove('dd-shake', 'dd-error');
             targetBlank.classList.add('dd-error');
@@ -782,9 +782,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (ddCurrent) ddCurrent.classList.remove('dd-current');
             ddCurrent = null;
             ddFinish();
-            playSound('next_round');
+            safePlay('next_round');
         } else {
-            playSound('correct');
+            safePlay('correct');
             ddNextBlank();
         }
 

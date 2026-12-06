@@ -591,7 +591,7 @@
 
         function registerWrong(element) {
             if (isGameCompleted || !isGameReady || !element) return;
-            playSound('error');
+            safePlay('error');
             element.classList.remove('error');
             void element.offsetWidth; // Riavvia l'animazione CSS
             element.classList.add('error');
@@ -608,9 +608,9 @@
 
             // I suoni non dipendono più dal caricamento di checkmark.js
             if (!roundDone) {
-                playSound('correct');
+                safePlay('correct');
             } else if (!isLastRound) {
-                playSound('next_round');
+                safePlay('next_round');
             }
 
             if (roundDone) completeRound();
@@ -639,7 +639,7 @@
 
             if (isLastRound && typeof Confetti !== 'undefined') {
                 try {
-                    playSound('wow');
+                    safePlay('wow');
                     await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
                     await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
                     await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -663,7 +663,7 @@
                 return;
             }
 
-            playSound('click');
+            safePlay('click');
 
             selectedItem = itemObj;
             itemObj.button.classList.add('is-selected');
@@ -855,7 +855,7 @@
             if (isHoldingHelp || isGameCompleted || !isGameReady || currentButtonMode !== 'help') return;
             if (Date.now() < helpLockedUntil) return;
 
-            playSound('help');
+            safePlay('help');
 
             revealCount++;
             if (revealsValueEl) revealsValueEl.textContent = revealCount;

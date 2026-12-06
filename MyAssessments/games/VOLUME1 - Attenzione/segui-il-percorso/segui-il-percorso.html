@@ -681,7 +681,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e && e.pointerId && revealBtn) {
             try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
         }
-        playSound('help');
+        safePlay('help');
         revealCount++;
         updateRevealDisplay();
 
@@ -705,7 +705,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Checkmark (starts immediately)
         if (typeof Checkmark !== 'undefined') {
-            playSound(isFinal ? 'next_round' : 'correct');
+            safePlay(isFinal ? 'next_round' : 'correct');
             tasks.push(
                 (async () => {
                     try {
@@ -719,7 +719,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Confetti (starts at the same time, without waiting for the checkmark)
         if (isFinal && typeof Confetti !== 'undefined') {
-            playSound('wow');
+            safePlay('wow');
             tasks.push(
                 (async () => {
                     try {

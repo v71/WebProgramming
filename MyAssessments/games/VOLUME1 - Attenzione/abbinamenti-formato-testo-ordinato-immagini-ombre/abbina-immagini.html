@@ -627,7 +627,7 @@
         // Risposta sbagliata: shake sulla cella
         function registerWrong(element) {
             if (isGameCompleted || !isGameReady || !element) return;
-            playSound('error');
+            safePlay('error');
             element.classList.remove('error');
             void element.offsetWidth; // riavvia l'animazione CSS
             element.classList.add('error');
@@ -645,9 +645,9 @@
 
             // I suoni non dipendono dal caricamento di checkmark.js / celebrazion.js
             if (!roundDone) {
-                playSound('correct');
+                safePlay('correct');
             } else if (!isLastRound) {
-                playSound('next_round');
+                safePlay('next_round');
             }
 
             if (roundDone) completeRound();
@@ -678,7 +678,7 @@
 
             if (isLastRound) {
                 // FIX 2: il suono "wow" parte anche se celebrazion.js non è stato caricato
-                playSound('wow');
+                safePlay('wow');
 
                 if (typeof Confetti !== 'undefined') {
                     // FIX 4: il tasto "Fatto" non fa nulla finché i coriandoli non finiscono,
@@ -736,7 +736,7 @@
                 return;
             }
 
-            playSound('click');
+            safePlay('click');
 
             selectedItem = itemObj;
             itemObj.button.classList.add('is-selected');
@@ -933,7 +933,7 @@
             if (isHoldingHelp || isGameCompleted || !isGameReady || currentButtonMode !== 'help') return;
             if (Date.now() < helpLockedUntil) return;
 
-            playSound('help');
+            safePlay('help');
 
             revealCount++;
             if (revealsValueEl) revealsValueEl.textContent = revealCount;

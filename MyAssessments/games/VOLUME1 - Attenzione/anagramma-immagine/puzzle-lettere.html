@@ -680,7 +680,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function playConfetti() {
         if (typeof Confetti === 'undefined') return;
         try {
-            playSound('wow');
+            safePlay('wow');
             await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -712,20 +712,7 @@ document.addEventListener('DOMContentLoaded', () => {
         card.setAttribute('aria-label', `${name}, posizione ${i + 1}, ${isCorrect ? 'corretta' : 'da spostare'}`);
         card.setAttribute('aria-pressed', String(i === selectedIndex));
     }
-    /*
-    // Crea le carte una sola volta per round
-    function renderSort() {
-        sortContainer.innerHTML = '';
 
-        current.forEach((char, i) => {
-            const card = makeCard(char);
-            applyCardState(card, i);
-            makeActivatable(card, () => onCardActivate(i));
-            card.addEventListener('animationend', () => card.classList.remove('swapped'));
-            sortContainer.appendChild(card);
-        });
-    }
-    */
     // Crea le carte una sola volta per round
     function renderSort() {
         sortContainer.innerHTML = '';
@@ -741,26 +728,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-
     // Aggiorna le carte esistenti sul posto: le transizioni CSS restano fluide
     // anche se il mouse è già sopra una carta.
-    /*
-    function syncSort(pop = []) {
-        Array.from(sortContainer.children).forEach((card, i) => {
-            applyCardState(card, i);
-            if (pop.includes(i)) {
-                card.classList.remove('swapped');
-                void card.offsetWidth; // riavvia l'animazione
-                card.classList.add('swapped');
-            }
-        });
-    }
-    */
-
     function syncSort(pop = []) {
         // Wrong move = neither swapped card landed in its correct position
         const wrongMove = pop.length > 0 && pop.every(i => current[i] !== expected[i]);
-        if (wrongMove) playSound('error');   // <-- add this
+        if (wrongMove) safePlay('error');   // <-- add this
         Array.from(sortContainer.children).forEach((card, i) => {
             applyCardState(card, i);
             if (pop.includes(i)) {
@@ -771,24 +744,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-    /*
+
     function onCardActivate(i) {
         if (wordCompleted) return;
         if (selectedIndex === null) {
-            selectedIndex = i;
-            updateSelection();
-        } else if (selectedIndex === i) {
-            selectedIndex = null;
-            updateSelection();
-        } else {
-            swapCards(selectedIndex, i);
-        }
-    }
-    */
-    function onCardActivate(i) {
-        if (wordCompleted) return;
-        if (selectedIndex === null) {
-            playSound('click');
+            safePlay('click');
             selectedIndex = i;
             updateSelection();
         } else if (selectedIndex === i) {
@@ -819,7 +779,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (c === expected[i] && !wasCorrect[i]) {
 
                 if (!soundPlayed) {
-                    playSound(isWordComplete ? 'next_round' : 'correct');
+                    safePlay(isWordComplete ? 'next_round' : 'correct');
                     soundPlayed = true;
                 }
 
@@ -933,7 +893,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
         }
 
-        playSound('help');
+        safePlay('help');
 
         revealCount++;
         updateRevealsDisplay();

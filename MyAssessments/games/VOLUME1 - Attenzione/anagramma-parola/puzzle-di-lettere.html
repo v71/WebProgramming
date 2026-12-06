@@ -278,15 +278,6 @@
     let roundIndex = 0;
     let results = [];
 
-    // Safe wrapper: a missing or broken sound.js must never block the game
-    function safeSound(name) {
-        try {
-            if (typeof playSound === 'function') playSound(name);
-        } catch (err) {
-            console.warn('Sound failed:', err);
-        }
-    }
-
     function announce(text) {
         if (!srStatus) return;
         srStatus.textContent = '';
@@ -388,12 +379,12 @@
             wordLineEl.setAttribute('aria-label', `Parola completata: ${fullWord}`);
             announce(`Corretto! ${fullWord}`);
 
-            safeSound('next_round');
+            safePlay('next_round');
             playCheckmark(gapEl);
             completeRound();
         } else {
             // Wrong: the gap stays empty, only the button shakes
-            safeSound('error');
+            safePlay('error');
             clearTimeout(btn._errorTimer);
             btn.classList.remove('error');
             void btn.offsetWidth; // restart the shake animation
@@ -414,7 +405,7 @@
     // once per round.
     function showHelp() {
         if (roundCompleted) return;
-        safeSound('help');
+        safePlay('help');
         if (!helpUsed) {
             helpUsed = true;
             registerHelp();
@@ -565,7 +556,7 @@
     async function playConfetti() {
         if (typeof Confetti === 'undefined') return;
         try {
-            safeSound('wow');
+            safePlay('wow');
             await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });

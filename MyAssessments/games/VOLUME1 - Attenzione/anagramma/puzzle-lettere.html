@@ -644,7 +644,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function playConfetti() {
         if (typeof Confetti === 'undefined') return;
         try {
-            playSound('wow');
+            safePlay('wow');
             await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -697,7 +697,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function syncSort(pop = []) {
         // Wrong move = neither swapped card landed in its correct position
         const wrongMove = pop.length > 0 && pop.every(i => current[i] !== expected[i]);
-        if (wrongMove) playSound('error');   // <-- add this
+        if (wrongMove) safePlay('error');   // <-- add this
         Array.from(sortContainer.children).forEach((card, i) => {
             applyCardState(card, i);
             if (pop.includes(i)) {
@@ -712,7 +712,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function onCardActivate(i) {
         if (wordCompleted) return;
         if (selectedIndex === null) {
-            playSound('click');
+            safePlay('click');
             selectedIndex = i;
             updateSelection();
         } else if (selectedIndex === i) {
@@ -743,7 +743,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (c === expected[i] && !wasCorrect[i]) 
             {
                 if (!soundPlayed) {
-                    playSound(isWordComplete ? 'next_round' : 'correct');
+                    safePlay(isWordComplete ? 'next_round' : 'correct');
                     soundPlayed = true;
                 }
                 playCheckmark(sortContainer.children[i]);
@@ -830,7 +830,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
         }
 
-        playSound('help');
+        safePlay('help');
 
         revealCount++;
         updateRevealsDisplay();

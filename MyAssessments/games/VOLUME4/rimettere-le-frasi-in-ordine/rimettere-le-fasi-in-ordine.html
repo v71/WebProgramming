@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rimettere le fasi in ordine</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        /* Icona del pulsante Aiuto: contorno sottile, ferma in hover/focus/active */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+        #reveal-btn:disabled { opacity: 0.5; }
+
+        /* Area di gioco: si adatta al contenuto, senza scroll interno */
+        #game-area {
+            min-height: 0;
+            max-height: none;
+            overflow: visible;
+            padding: 12px 16px;
+            align-items: flex-start;
+        }
+
+        .frame { width: 100%; opacity: 1; }
+        .frame.fade-out { opacity: 0; transition: opacity 0.25s ease; }
+        .frame.fade-in  { opacity: 1; transition: opacity 0.35s ease; }
+
+        .main {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .box {
+            background: rgba(0, 0, 0, 0.18);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 10px;
+        }
+
+        .task-box {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--accent);
+        }
+
+        /* Fasi: una riga per fase */
+        .rows { display: flex; flex-direction: column; gap: 6px; }
+        .step-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 10px;
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+        }
+        .step-letter {
+            flex: 0 0 auto;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: 700;
+            background: var(--default-btn);
+            border: 2px solid var(--border);
+            border-radius: 50%;
+        }
+        .step-text { flex: 1 1 auto; min-width: 0; font-size: 0.95rem; font-weight: 700; }
+
+        .num-input {
+            flex: 0 0 auto;
+            width: 54px;
+            height: 38px;
+            padding: 0;
+            font-family: inherit;
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-align: center;
+            color: var(--text);
+            background: var(--game-area-background);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+        }
+        .num-input:focus { outline: none; border-color: var(--accent); }
+        .num-input.correct,
+        .num-input.correct:disabled {
+            background: var(--grid-btn-selected);
+            border-color: var(--grid-btn-selected-border-color);
+            opacity: 1;
+        }
+        .num-input.error {
+            animation: buttonErrorShake 0.45s ease;
+            background: var(--grid-btn-wrong);
+            border-color: var(--grid-btn-wrong-border-color);
+            color: var(--grid-btn-wrong-text);
+        }
+        .num-input.help-correct {
+            background: var(--grid-btn-help);
+            border-color: var(--grid-btn-help-border-color);
+            color: var(--grid-btn-help-text);
+        }
+
+        /* Riepilogo finale */
+        #summary-screen { max-width: 800px; }
+        #summary-screen .summary-table { font-size: 0.95rem; }
+        #summary-screen .summary-totals { flex-wrap: wrap; gap: 8px 16px; }
+
+        @media (max-width: 700px) {
+            .cool-btn { font-size: 1.1rem; padding: 10px 20px; }
+            .step-row { gap: 8px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Rimettere le fasi in ordine</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Tieni premuto per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (contenuto disegnato da frame()) -->
+    <div id="game-area"></div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Mosse</th>
+                    <th>Errori</th>
+                    <th>Tempo</th>
+                    <th>Aiuti</th>
+                    <th>%</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DATA_URL = 'rimettere-le-fasi-in-ordine.json';
+    const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
+    const MIN_STEPS = 3;
+    const MAX_STEPS = 7;           // un solo numero per casella (1-7)
+
+    const SCORING = {
+        helpPenalty: 10,      // punti % persi per ogni aiuto
+        mistakePenalty: 10    // punti % persi per ogni riga sbagliata
+    };
+
+    const BUTTON_MODES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const WRONG_DELAY = 700;   // ms in cui le caselle sbagliate restano rosse
+    const NUMBER_WORDS = { 3: 'tre', 4: 'quattro', 5: 'cinque', 6: 'sei', 7: 'sette' };
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let revealCount = 0;
+    let mistakes = 0;
+    let moves = 0;
+    let isGameLoading = true;
+    let roundActive = false;
+    let isBusy = false;        // true mentre le caselle sbagliate sono in evidenza
+    let helpOn = false;        // true mentre l'aiuto mostra i numeri giusti
+    let buttonMode = 'help';   // 'help' | 'next' | 'done'
+    let isTransitioning = false;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const movesValueEl = document.getElementById('moves-value');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // Elementi creati da buildFrame() / renderRound()
+    let frameEl, slotEl;
+    let rows = [];             // {step, n, input, el, locked, saved}
+
+    function banner(txt) {
+        if (instructionBanner) instructionBanner.textContent = txt;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Pulsante in alto: help / next / done ---
+    function setButtonState(mode) {
+        buttonMode = mode;
+        const { icon, text } = BUTTON_MODES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...Object.values(BUTTON_MODES).map(m => m.icon));
+            btnIcon.classList.add(icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = text;
+    }
+
+    function onActionClick() {
+        if (isGameLoading || isTransitioning) return;
+
+        if (buttonMode === 'next') {
+            isTransitioning = true;
+            transitionTo(() => loadRound(roundIndex + 1)).then(() => {
+                isTransitioning = false;
+            });
+        } else if (buttonMode === 'done') {
+            showSummaryScreen();
+        }
+    }
+
+    // --- Costruzione interfaccia ---
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function frame({ main }) {
+        gameArea.replaceChildren();
+        const f = el('div', 'frame');
+        const m = el('div', 'main');
+        main.forEach(node => m.appendChild(node));
+        f.appendChild(m);
+        gameArea.appendChild(f);
+        return f;
+    }
+
+    function buildFrame() {
+        slotEl = el('div', 'main-slot');
+        slotEl.style.display = 'contents';
+        frameEl = frame({ main: [slotEl] });
+    }
+
+    // Dissolvenza: 250 ms fuori, cambio contenuto, 350 ms dentro
+    function transitionTo(fn) {
+        return new Promise(resolve => {
+            frameEl.classList.remove('fade-in');
+            frameEl.classList.add('fade-out');
+            setTimeout(() => {
+                fn();
+                frameEl.classList.remove('fade-out');
+                frameEl.classList.add('fade-in');
+                setTimeout(resolve, 350);
+            }, 250);
+        });
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio: 100% meno la penalità per errori e aiuti ---
+    function computePercent(wrongTries, helps) {
+        const value = 100 - wrongTries * SCORING.mistakePenalty - helps * SCORING.helpPenalty;
+        return Math.min(100, Math.max(0, Math.round(value)));
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, opts = {}) {
+        const td = document.createElement('td');
+        if (opts.bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+        return td;
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        summaryTbody.replaceChildren();
+        results.forEach((r, i) => {
+            const row = document.createElement('tr');
+            addCell(row, String(i + 1));
+            addCell(row, String(r.moves));
+
+            const mistakesCell = addCell(row, String(r.mistakes));
+            mistakesCell.style.fontWeight = '700';
+            mistakesCell.style.color = r.mistakes ? 'var(--wrong)' : 'var(--accent-3)';
+
+            addCell(row, `${r.seconds}s`);
+            addCell(row, String(r.helps));
+            addCell(row, `${r.percent}%`, { bold: true });
+            summaryTbody.appendChild(row);
+        });
+
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        const average = results.length
+            ? Math.min(100, Math.max(0, Math.round(sum('percent') / results.length)))
+            : 0;
+        summaryTotals.innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+            <div>Errori Totali: <strong>${sum('mistakes')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('helps')}</strong></div>
+            <div>Media: <strong>${average}%</strong></div>
+        `;
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (movesValueEl) movesValueEl.textContent = moves;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        banner(message);
+    }
+
+    // --- Fasi e controllo ---
+    // Tutte le caselle hanno un numero da 1 a N, senza doppioni
+    function allFilledValid() {
+        const n = rows.length;
+        const seen = new Set();
+        return rows.every(r => {
+            const v = Number(r.input.value);
+            if (!/^[1-9]$/.test(r.input.value) || v > n || seen.has(v)) return false;
+            seen.add(v);
+            return true;
+        });
+    }
+
+    // Quando l'ultima casella è riempita, la sequenza viene controllata da sola
+    function onNumberInput(row) {
+        if (!roundActive || isBusy || helpOn) return;
+        row.input.value = row.input.value.replace(/\D/g, '').slice(0, 1);
+        if (allFilledValid()) checkAnswers();
+    }
+
+    function renderRound(round) {
+        slotEl.replaceChildren();
+        const total = round.steps.length;
+
+        const taskBox = el('div', 'task-box box',
+            `Compito: ${round.task}. Scrivi da 1 a ${total} il numero d’ordine in ogni casella.`);
+
+        // Ordine mostrato: mescolato, mai già quello corretto
+        const items = round.steps.map((text, i) => ({ text, n: i + 1 }));
+        let guard = 0;
+        do { shuffle(items); } while (guard++ < 20 && items.every((it, i) => it.n === i + 1));
+
+        rows = items.map((it, i) => {
+            const row = { step: it.text, n: it.n, input: null, el: null, locked: false, saved: '' };
+
+            const input = el('input', 'num-input');
+            input.type = 'text';
+            input.inputMode = 'numeric';
+            input.maxLength = 1;
+            input.autocomplete = 'off';
+            input.setAttribute('aria-label', `Numero d’ordine della fase ${String.fromCharCode(65 + i)}`);
+            input.addEventListener('input', () => onNumberInput(row));
+            row.input = input;
+
+            row.el = el('div', 'step-row');
+            row.el.append(
+                el('span', 'step-letter', String.fromCharCode(65 + i)),
+                el('span', 'step-text', it.text),
+                input
+            );
+            return row;
+        });
+
+        const rowsEl = el('div', 'rows');
+        rows.forEach(r => rowsEl.appendChild(r.el));
+
+        const list = el('div', 'box');
+        list.append(rowsEl);
+
+        slotEl.append(taskBox, list);
+        gameArea.scrollTop = 0;
+    }
+
+    // Controllo: giuste si bloccano in verde, sbagliate si svuotano e si riprova
+    function checkAnswers() {
+        if (!roundActive || isGameLoading || isBusy || helpOn || !allFilledValid()) return;
+
+        moves++;
+        updateCounters();
+
+        const wrong = [];
+        rows.forEach(r => {
+            if (r.locked) return;
+            if (Number(r.input.value) === r.n) {
+                r.locked = true;
+                r.input.disabled = true;
+                r.input.classList.add('correct');
+            } else {
+                mistakes++;
+                r.input.classList.remove('error');
+                void r.input.offsetWidth;
+                r.input.classList.add('error');
+                wrong.push(r);
+            }
+        });
+
+        if (wrong.length === 0) {
+            finishRound();
+            return;
+        }
+
+        isBusy = true;
+        setTimeout(() => {
+            wrong.forEach(r => {
+                r.input.classList.remove('error');
+                r.input.value = '';
+            });
+            isBusy = false;
+            wrong[0].input.focus({ preventScroll: true });
+        }, WRONG_DELAY);
+    }
+
+    function finishRound() {
+        roundActive = false;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+
+        results.push({
+            moves,
+            mistakes,
+            seconds: elapsedSeconds,
+            helps: revealCount,
+            percent: computePercent(mistakes, revealCount)
+        });
+        setOverallProgress(roundIndex + 1);
+
+        // Il pulsante in alto diventa "Prossimo round" (o "Fatto" all'ultimo round)
+        const isLastRound = roundIndex >= rounds.length - 1;
+        revealBtn.disabled = false;
+        setButtonState(isLastRound ? 'done' : 'next');
+    }
+
+    // Aiuto: mostra il numero giusto nelle caselle non ancora risolte
+    // (e rimette i numeri del giocatore al rilascio)
+    function peek(on) {
+        rows.forEach(r => {
+            if (r.locked) return;
+            if (on) {
+                r.saved = r.input.value;
+                r.input.value = r.n;
+            } else {
+                r.input.value = r.saved;
+            }
+            r.input.readOnly = on;
+            r.input.classList.toggle('help-correct', on);
+        });
+    }
+
+    // --- Round ---
+    function bannerFor(round) {
+        const n = round.steps.length;
+        return `Le ${NUMBER_WORDS[n] || n} fasi per «${round.task}» sono in disordine. ` +
+            `Scrivi in ogni casella il numero (da 1 a ${n}) che indica quando va svolta.`;
+    }
+
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        revealCount = 0;
+        mistakes = 0;
+        moves = 0;
+        isBusy = false;
+        helpOn = false;
+        revealBtn.disabled = false;
+        renderRound(round);
+        setButtonState('help');
+        banner(bannerFor(round));
+
+        updateCounters();
+        setOverallProgress(roundIndex);
+        startElapsedTimer();
+        roundActive = true;
+    }
+
+    async function initGame() {
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+
+            const response = await fetch(DATA_URL);
+            if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            // round = {task, steps: [fasi nell'ordine corretto]}
+            const parseRound = r => {
+                if (!r || typeof r.task !== 'string' || r.task.trim() === '') return null;
+                if (!Array.isArray(r.steps)) return null;
+                if (r.steps.length < MIN_STEPS || r.steps.length > MAX_STEPS) return null;
+                if (r.steps.some(s => typeof s !== 'string' || s.trim() === '')) return null;
+                return { task: r.task.trim(), steps: r.steps.map(s => s.trim()) };
+            };
+
+            rounds = data.rounds.map(parseRound).filter(Boolean);
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+
+            buildFrame();
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${DATA_URL}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto: i numeri giusti compaiono, al rilascio tornano i tuoi) ---
+    function hideHelp() {
+        if (!helpOn) return;
+        helpOn = false;
+        peek(false);
+    }
+
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (buttonMode !== 'help' || !roundActive || isGameLoading || isBusy || helpOn) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            revealCount++;
+            updateCounters();
+            helpOn = true;
+            peek(true);
+        };
+
+        const endHelpUi = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            hideHelp();
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            endHelpUi(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', onActionClick);
+    }
+
+    initGame();
+});
+</script>
+
+</body>
+</html>

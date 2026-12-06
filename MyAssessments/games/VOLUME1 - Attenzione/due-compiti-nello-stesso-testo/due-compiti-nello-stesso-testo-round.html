@@ -539,7 +539,7 @@
         async function playFinalConfetti() {
             if (typeof Confetti === 'undefined') return;
             try {
-                playSound('wow');
+                safePlay('wow');
                 await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
                 await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
                 await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -568,10 +568,10 @@
                 if (isNewSelection) {
 
                     if ( foundCorrectCount!=totalCorrectItems-1){
-                        playSound('correct');
+                        safePlay('correct');
                     }
                     else{
-                        playSound('next_round');
+                        safePlay('next_round');
                     }
 
                     span.classList.add('help-correct');
@@ -589,7 +589,7 @@
                 void span.offsetWidth; // reflow per riavviare l'animazione
                 span.classList.add('error-word');
 
-                playSound('error');
+                safePlay('error');
                 // Toglie lo stato di errore a fine animazione (0.4s, come lo shake)
                 clearTimeout(span._errorTimeout);
                 span._errorTimeout = setTimeout(() => {
@@ -783,7 +783,7 @@
             if (isHoldingHelp || isGameCompleted || isGameLoading) return;
             isHoldingHelp = true;
 
-            playSound('help');
+            safePlay('help');
 
             revealCount++;
             updateRevealDisplay();

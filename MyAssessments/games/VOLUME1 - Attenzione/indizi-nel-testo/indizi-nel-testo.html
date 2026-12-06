@@ -642,7 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function shakeTextArea() {
-        playSound('error');
+        safePlay('error');
         textArea.classList.remove('error');
         void textArea.offsetWidth;
         textArea.classList.add('error');
@@ -654,7 +654,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // =========================================
     function showHelp() {
         if (isGameCompleted || !isGameReady) return;
-        playSound('help');
+        safePlay('help');
         revealCount++;
         updateRevealDisplay();
         renderPassage(true);
@@ -674,10 +674,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const justCompleted = totalCorrectItems > 0 && foundCorrectCount === totalCorrectItems;
             try {
                 if ( justCompleted){
-                    playSound('next_round');
+                    safePlay('next_round');
                 }
                 else {
-                    playSound('correct');
+                    safePlay('correct');
                 }
                 await Checkmark.show({ element: textArea, size: 48, rise: 70, duration: 1600 });
             } catch (err) {
@@ -689,7 +689,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isFinal && typeof Confetti !== 'undefined') {
             try {
-                playSound('wow');
+                safePlay('wow');
                 await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
                 await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
                 await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });

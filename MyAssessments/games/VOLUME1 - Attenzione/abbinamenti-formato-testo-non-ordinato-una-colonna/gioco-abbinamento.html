@@ -567,7 +567,7 @@
 
         function registerWrong(element) {
             if (isGameCompleted || !isGameReady || !element) return;
-            playSound('error');
+            safePlay('error');
             element.classList.remove('error');
             void element.offsetWidth;
             element.classList.add('error');
@@ -584,9 +584,9 @@
 
             // I suoni NON dipendono più dal caricamento di checkmark.js
             if (!roundDone) {
-                playSound('correct');
+                safePlay('correct');
             } else if (!isLastRound) {
-                playSound('next_round');
+                safePlay('next_round');
             }
 
             if (roundDone) {
@@ -618,7 +618,7 @@
 
             if (isLastRound) {
                 // Il suono "wow" non dipende più dalla libreria Confetti
-                playSound('wow');
+                safePlay('wow');
                 if (typeof Confetti !== 'undefined') {
                     try {
                         await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
@@ -645,7 +645,7 @@
                 return;
             }
 
-            playSound('click');
+            safePlay('click');
 
             selectedItem = itemObj;
             itemObj.button.classList.add('is-selected');
@@ -798,7 +798,7 @@
             // Niente da mostrare: nessun suono, nessun aiuto contato, nessuna penalità
             if (previews.length === 0) return;
 
-            playSound('help');
+            safePlay('help');
             revealCount++;
             if (revealsValueEl) revealsValueEl.textContent = revealCount;
 

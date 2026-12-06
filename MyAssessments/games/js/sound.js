@@ -49,3 +49,13 @@
             return s.play();
         }).catch(err => console.log("Audio play prevented:", err));
     }
+
+    /* =========================================================
+    RIPRODUZIONE SUONO
+    ========================================================= */
+
+    function safePlay(name) {
+        try { if (typeof playSound === 'function') playSound(name); } catch (e) {}
+    }
+
+

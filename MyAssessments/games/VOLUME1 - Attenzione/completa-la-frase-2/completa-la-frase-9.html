@@ -824,7 +824,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function playFinalConfetti() {
         if (typeof Confetti === 'undefined') return;
         try {
-            playSound('wow');
+            safePlay('wow');
             await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -878,19 +878,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isWordCorrect) {
             const allSlotsFilled = slotsMeta.every(m => m.element.querySelector('.card'));
             const isCorrect = slotsMeta.every( m => m.element.querySelector('.card')?.dataset.word === m.expected );
-            if (!allSlotsFilled) playSound('correct');
+            if (!allSlotsFilled) safePlay('correct');
             if (!allSlotsFilled){            
-                playSound('correct');}
+                safePlay('correct');}
             else{
                 if (isCorrect){
-                    playSound('next_round');
+                    safePlay('next_round');
                 }
             }
             playCheckmark(slot);
         } 
         else {
             playWrongShake(slot);
-            playSound('error');
+            safePlay('error');
         }
     }
 
@@ -901,7 +901,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (slotCard.sourceCard) setCardDisabled(slotCard.sourceCard, false);
         slot.innerHTML = '';
         slot.classList.remove('filled', 'shake');
-        playSound('click');
+        safePlay('click');
         registerMove(); // checkSentenceAutomatic ripristina errori e pulsante
     }
 
@@ -1022,7 +1022,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (buttonMode !== 'help' || isRevealing || roundCompleted) return;
         isRevealing = true;
 
-         playSound('help'); 
+         safePlay('help'); 
 
         revealCount++;
         updateRevealsDisplay();

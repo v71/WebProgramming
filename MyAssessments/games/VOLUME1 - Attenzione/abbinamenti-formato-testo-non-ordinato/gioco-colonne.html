@@ -310,8 +310,7 @@
         <!-- Contenitore di Sinistra (Sorgente: 2 colonne di pulsanti) -->
         <div class="split-side" id="left-side-container">
             <div class="col-heads">
-                <h2 class="col-head" id="col-left-1-title">Colonna 1</h2>
-                <h2 class="col-head" id="col-left-2-title">Colonna 2</h2>
+                <h2 class="col-head" id="left-title" style="grid-column: 1 / -1;">Elementi da sistemare</h2>
             </div>
             <!-- Area pulsanti di sinistra divisa in 2 colonne -->
             <div class="source-grid" id="left-source-grid">
@@ -348,7 +347,7 @@
         <table class="summary-table">
             <thead>
                 <tr>
-                    <th>Frase</th>
+                    <th>Round</th>
                     <th>Tempo</th>
                     <th>Mosse</th>
                     <th>Aiuti</th>
@@ -420,8 +419,6 @@
         const summaryScreen = document.getElementById('summary-screen');
 
         // Titoli delle colonne (Sinistra e Destra)
-        const colLeft1Title = document.getElementById('col-left-1-title');
-        const colLeft2Title = document.getElementById('col-left-2-title');
         const colRight1Title = document.getElementById('col-right-1-title');
         const colRight2Title = document.getElementById('col-right-2-title');
 
@@ -563,7 +560,7 @@
 
         function registerWrong(element) {
             if (isGameCompleted || !isGameReady || !element) return;
-            playSound('error');
+            safePlay('error');
             element.classList.remove('error');
             void element.offsetWidth;
             element.classList.add('error');
@@ -579,10 +576,10 @@
             const isLastRound = roundIndex >= categories.length - 1;
 
              if (!roundDone) {
-                 playSound('correct');
+                 safePlay('correct');
              } 
              else if (!isLastRound) {
-                 playSound('next_round');
+                 safePlay('next_round');
              }
     
             if (roundDone) {
@@ -599,6 +596,7 @@
         }
 
         async function completeRound() {
+            stopHelpReveal();
             isGameCompleted = true;
             stopElapsedTimer();
 
@@ -612,16 +610,17 @@
             // La barra avanza subito al completamento del round (round completati / totali)
             setOverallProgress(roundIndex + 1);
 
-            if (isLastRound && typeof Confetti !== 'undefined') {
-                try {
-                    playSound('wow');
-                    await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
-                    await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
-                    await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
-                } catch (err) {
-                    console.warn('Confetti error:', err);
+            if (isLastRound) {
+                safePlay('wow');
+                if (typeof Confetti !== 'undefined') {
+                    try {
+                        await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
+                        await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                        await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
+                    } catch (err) { console.warn('Confetti error:', err); }
                 }
             }
+
         }
 
         /* =========================================================
@@ -639,7 +638,7 @@
                 return;
             }
 
-            playSound('click');
+            safePlay('click');
 
             selectedItem = itemObj;
             itemObj.button.classList.add('is-selected');
@@ -711,9 +710,6 @@
             ];
             colRight1Title.textContent = headers[0];
             colRight2Title.textContent = headers[1];
-
-            colLeft1Title.textContent = pickHeader(category.leftHeaders, 0, 'Gruppo 1');
-            colLeft2Title.textContent = pickHeader(category.leftHeaders, 1, 'Gruppo 2');
 
             sourceCol1.innerHTML = '';
             sourceCol2.innerHTML = '';
@@ -789,11 +785,13 @@
             const unplacedItems = currentRoundItems.filter(item => !item.placed);
             const emptyCells = Array.from(rightDropGrid.querySelectorAll('.drop-cell:not(.filled)'));
 
+            let shown = 0;
             emptyCells.forEach(cell => {
                 const colNum = parseInt(cell.dataset.column, 10);
                 const matchingItem = unplacedItems.find(item => item.column === colNum && !item._previewed);
 
                 if (matchingItem) {
+                    shown++;
                     matchingItem._previewed = true;
                     cell.textContent = matchingItem.label;
                     cell.classList.add('help-preview');
@@ -801,10 +799,12 @@
                 }
             });
 
+            if (shown === 0) return;
+
             // Se non c'era nulla da mostrare, l'aiuto non viene contato (né suona)
             if (helpPreviewElements.length === 0) return;
 
-            playSound('help');
+            safePlay('help');
             revealCount++;
             if (revealsValueEl) revealsValueEl.textContent = revealCount;
 
@@ -932,18 +932,11 @@
                     && !param.includes('..')
                     && !param.includes('//')
                     && !param.startsWith('/');
-                const jsonFile = isSafe ? param : DEFAULT_JSON;
+                const jsonFile = isSafe ? param : DATA_URL;
 
                 const response = await fetch(jsonFile);
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json();
-
-                /*
-                isGameReady = false;
-                const response = await fetch(DATA_URL);
-                if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-                const data = await response.json();
-                    */
 
                 isGameReady = false;
                 const allCategories = Array.isArray(data.categories) ? data.categories : [];

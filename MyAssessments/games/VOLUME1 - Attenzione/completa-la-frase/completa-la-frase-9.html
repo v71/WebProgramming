@@ -846,7 +846,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function playFinalConfetti() {
         if (typeof Confetti === 'undefined') return;
         try {
-            playSound('wow');
+            safePlay('wow');
             await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
             await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
@@ -897,7 +897,7 @@ document.addEventListener('DOMContentLoaded', () => {
         slotCard.classList.add(isWordCorrect ? 'correct' : 'wrong');
         
         if (!isWordCorrect){
-            playSound('error');
+            safePlay('error');
         }
 
         // Prima lo stato (timer, completamento, pulsante), poi l'animazione
@@ -907,7 +907,7 @@ document.addEventListener('DOMContentLoaded', () => {
         {
             playCheckmark(slot);
             const allSlotsFilled = slotsMeta.every(m => m.element.querySelector('.card'));
-            if ( !allSlotsFilled) playSound('correct');      
+            if ( !allSlotsFilled) safePlay('correct');      
         }
     }
 
@@ -920,7 +920,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isCorrect) {
             completeRound();
-            playSound('next_round');
+            safePlay('next_round');
         } else if (allSlotsFilled) {
             slotsMeta.forEach(m => m.element.classList.add('error-slot'));
             setButtonMode('wrong');
@@ -934,7 +934,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (roundCompleted || slot.classList.contains('given')) return;
         const slotCard = slot.querySelector('.card');
         if (!slotCard) return;
-        playSound('click');
+        safePlay('click');
         if (slotCard.sourceCard) setCardDisabled(slotCard.sourceCard, false);
         slot.innerHTML = '';
         slot.classList.remove('filled');
@@ -1053,7 +1053,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function showReveal() {
         if (buttonMode !== 'help' || isRevealing || roundCompleted) return;
         isRevealing = true;
-        playSound('help');
+        safePlay('help');
         revealCount++;
         updateRevealsDisplay();
 
@@ -1177,12 +1177,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const response = await fetch(jsonFile);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
-
-            /*
-            const response = await fetch(DATA_URL);
-            if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-            const data = await response.json();
-            */
 
             if (!Array.isArray(data.categories) || data.categories.length === 0) {
                 showLoadError('Nessuna categoria disponibile.');
