@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Le frazioni</title>
+<style>
+/**
+* Template Name: Append
+* Template URL: https://bootstrapmade.com/append-bootstrap-website-template/
+* Updated: Aug 07 2024 with Bootstrap v5.3.3
+* Author: BootstrapMade.com
+* License: https://bootstrapmade.com/license/
+*/
+
+        :root {
+            --body-background: #2a113d;
+            --game-area-background: #4a1d6e;
+            --summary-background: #553d94;
+
+            --accent: #ff9800;
+            --accent-3: #10b981;
+
+            --correct: #ffffff;
+            --wrong: #ef4444;
+            --text: #ffffff;
+            --text-dim: #a0a0a0;
+
+            --border: #000000;
+
+            --progress-bar-fill-start : #6366f1;
+            --progress-bar-fill-end : #a855f7;
+
+            --grid-btn-selected : #10b981;
+            --grid-btn-selected-color: #ffffff;
+            --grid-btn-selected-border-color: #ffffff;
+
+            --grid-btn-selected-hovered : #10b981;
+            --grid-btn-selected-hovered-text : #ffffff;
+            --grid-btn-selected-hovered-border-color: #ffffff;
+
+            --grid-btn-hovered : #6366f1;
+            --grid-btn-hovered-text : #ffffff;
+            --grid-btn-hovered-border-color: #ffffff;
+
+            --grid-btn-wrong : #ef44440d;
+            --grid-btn-wrong-text : #ef4444;
+            --grid-btn-wrong-border-color: #ef4444;
+
+            --grid-btn-help :#10b981;
+            --grid-btn-help-text : #ffffff;
+            --grid-btn-help-border-color: #ffffff;
+
+            --default-btn : #7931b4;
+
+            --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 10px 25px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.08);
+            --shadow-lg: 0 20px 35px -5px rgba(99, 102, 241, 0.15);
+        }
+
+        * { box-sizing: border-box; }
+
+        html { scrollbar-gutter: stable; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background:
+                radial-gradient(circle at center, rgba(99, 102, 241, 0.06), transparent 40%),
+                radial-gradient(circle at center, rgba(6, 182, 212, 0.06), transparent 40%),
+                var(--body-background);
+            color: var(--text);
+            margin: 0;
+            padding: 20px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            justify-content: safe center;
+            /* the game fits the screen (see fitStage), so the body has a fixed height */
+            height: 100vh;
+            height: 100dvh;
+            overflow-x: hidden;
+        }
+
+        /* =========================================
+           TEMPORARLY HIDES THE BODY TO AVOID ABRUPT CHANGES FOR THE RAW CONTENT
+         ========================================= */
+
+        body {
+            opacity: 0;
+            transition: opacity 0.2s ease-in;
+        }
+
+        body.loaded {
+            opacity: 1;
+        }
+
+        /* =========================================
+           GAME TITLE
+        ========================================= */
+
+        h1 {
+            margin: 0 0 10px;
+            font-size: 2.3rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: var(--accent);
+            text-align: center;
+            text-shadow:
+                -2px -2px 0 #000,
+                 2px -2px 0 #000,
+                -2px  2px 0 #000,
+                 2px  2px 0 #000,
+                 0px 4px 8px rgba(0, 0, 0, 0.5);
+        }
+
+        h2 {
+            margin: 0 0 10px;
+            font-size: 1.3rem;
+            font-weight: 400;
+            letter-spacing: -0.5px;
+            color: var(--accent);
+            text-align: center;
+            text-shadow:
+                -2px -2px 0 #000,
+                 2px -2px 0 #000,
+                -2px  2px 0 #000,
+                 2px  2px 0 #000,
+                 0px 4px 8px rgba(0, 0, 0, 0.5);
+        }
+
+        /* =========================================
+           COUNTERS
+        ========================================= */
+
+        #game-stats {
+            margin: 0 0 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 24px;
+            font-size: 1.05rem;
+            font-weight: 500;
+            color: var(--text-dim);
+            background: var(--game-area-background);
+            padding: 10px 20px;
+            border-radius: 99px;
+            box-shadow: var(--shadow-sm);
+            border: 2px solid var(--border);
+            font-variant-numeric: tabular-nums;
+            text-align: center;
+            flex-wrap: wrap;
+        }
+
+        #game-stats strong {
+            color: var(--text);
+            font-weight: 700;
+        }
+
+        /* =========================================
+           INFORMATION BOX
+        ========================================= */
+
+        #instruction-banner {
+            margin: 0 0 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 24px;
+            font-size: 1.05rem;
+            font-weight: 500;
+            color: var(--text-dim);
+            background: var(--game-area-background);
+            padding: 10px 20px;
+            border-radius: 99px;
+            box-shadow: var(--shadow-sm);
+            border: 2px solid var(--border);
+            font-variant-numeric: tabular-nums;
+            text-align: center;
+            max-width: 100%;
+        }
+
+        .info-main { display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; min-height: 1.7em; }
+        .info-main.ok { color: #6ee7b7; font-weight: 600; }
+        .info-main.retry { color: #fcd34d; font-weight: 600; }
+        .cnt { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+        /* =========================================
+           PROGRESS TITLE
+        ========================================= */
+
+        #progress-title {
+            margin: 0 0 10px;
+            font-size: 2.3rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: var(--accent);
+            text-align: center;
+            flex-shrink: 0;
+            text-shadow:
+                -2px -2px 0 #000,
+                 2px -2px 0 #000,
+                -2px  2px 0 #000,
+                 2px  2px 0 #000,
+                 0px 4px 8px rgba(0, 0, 0, 0.5);
+        }
+
+        /* =========================================
+           PROGRESS BAR
+        ========================================= */
+
+        .progress-bar-container {
+            width: 100%;
+            max-width: 1100px;
+            height: 12px;
+            margin-bottom: 16px;
+            flex-shrink: 0;
+            background: var(--game-area-background);
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.03);
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient( 135deg,var(--progress-bar-fill-start) 0%,var(--progress-bar-fill-end) 100%);
+            border-radius: 99px;
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* =========================================
+           CONTROLS
+        ========================================= */
+
+        .controls {
+            margin-bottom: 0px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            max-width: 1100px;
+            flex-wrap: wrap;
+            position: relative;
+            min-height: 52px;
+        }
+
+        /* =========================================
+           COOL BUTTOINS
+        ========================================= */
+
+        button { font-family: inherit; }
+        button:disabled { cursor: not-allowed; }
+        button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+            text-shadow:
+                -1px -1px 0 #000,
+                1px -1px 0 #000,
+                -1px  1px 0 #000,
+                1px  1px 0 #000;
+        }
+
+        .cool-btn.smooth-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: scale(0.95);
+            position: absolute;
+        }
+
+        .cool-btn i {
+            font-size: 1.1rem;
+            -webkit-text-stroke: 1px currentColor;
+            transition: transform 0.25s ease;
+        }
+
+        .cool-btn:hover {
+            transform: translateY(-2px);
+            background-color: var(--accent-3);
+        }
+
+        .cool-btn:hover i {
+            transform: translateX(3px);
+        }
+
+        .cool-btn:active {
+            transform: translateY(1px);
+        }
+
+        .cool-btn:disabled {
+            pointer-events: none;
+        }
+
+        #reveal-btn { min-width: 170px; -webkit-user-select: none; user-select: none; touch-action: none; }
+        #reveal-btn.next-mode { background-color: var(--accent-3); touch-action: manipulation; }
+        #reveal-btn.next-mode:hover { background-color: #059669; }
+
+        .cool-btn.wrong-btn {
+            background-color: var(--wrong);
+            cursor: default;
+            pointer-events: none;
+            box-shadow: 0 10px 25px -3px rgba(239, 68, 68, 0.25);
+            opacity: 1 !important; /* <-- Mantiene il colore pieno senza trasparenza */
+        }
+
+        @keyframes buttonErrorShake {
+            0% { transform: translateX(0); }
+            20% { transform: translateX(-10px); }
+            40% { transform: translateX(10px); }
+            60% { transform: translateX(-8px); }
+            80% { transform: translateX(8px); }
+            100% { transform: translateX(0); }
+        }
+
+        #reveal-btn * {
+            pointer-events: none;
+        }
+
+        /* =========================================
+           GAME AREA
+        ========================================= */
+
+        #stage { flex: none; width: 100%; max-width: 1100px; height: 300px; margin: 6px 0 8px; display: flex; align-items: flex-start; justify-content: center; }
+
+        #game-area {
+            position: relative;
+            width: min(100%, 720px);
+            height: 100%;
+            padding: 10px 12px;
+            border: 2px solid var(--border);
+            border-radius: 20px;
+            background: var(--game-area-background);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* fraction written the way it is at school */
+        .frac { display: inline-flex; flex-direction: column; align-items: center; font-size: 0.72em; line-height: 1.05; vertical-align: middle; }
+        .frac .fn { padding: 0 0.22em 0.05em; border-bottom: 0.09em solid currentColor; }
+        .frac .fd { padding-top: 0.05em; }
+
+        #eq { flex: 0 0 var(--eqh, 90px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+        #eqline { display: flex; align-items: center; justify-content: center; gap: 0.35em; font-size: var(--efs, 40px); font-weight: 600; line-height: 1.1; white-space: nowrap; color: var(--text); }
+        #eqline .t   { font-size: 0.7em; font-weight: 500; color: var(--text-dim); }
+        #eqline .op  { color: var(--accent); }
+        #eqline .q   { color: #c4b5fd; }
+        #eqline .res { color: #6ee7b7; }
+        #cap { font-size: calc(var(--efs, 40px) * 0.42); font-weight: 500; color: var(--text-dim); line-height: 1.15; text-align: center; }
+        #cap.hidden { display: none; }
+
+        #scenewrap { flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--body-background); border: 2px solid var(--border); }
+        #scene { display: block; width: 100%; height: 100%; }
+
+        /* circles: plain, no decoration */
+        .base   { fill: rgba(255, 255, 255, 0.07); stroke: #8b6bb0; stroke-width: 3; }
+        .fill   { fill: var(--accent); stroke: var(--game-area-background); stroke-width: 2.5; stroke-linejoin: round; }
+        .hole   { fill: rgba(255, 255, 255, 0.04); stroke: #8b6bb0; stroke-width: 2.5; stroke-dasharray: 6 6; stroke-linejoin: round; pointer-events: none; }
+        .slice  { cursor: grab; touch-action: none; }
+        .slice.dragging { opacity: 0.3; }
+        .slice-drag { pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5)); }
+        .slice:hover .fill { fill: #ffb74d; }
+        /* placed slices are green; 'Ecco' with the wrong number = red + shake (buttonErrorShake) */
+        .slice.shake { animation: buttonErrorShake 0.8s ease; }
+        /* visible colour fade: green -> red on a wrong 'Ecco' */
+        .slice.placed .fill { fill: var(--accent-3); }
+        .slice.placed:hover .fill { fill: #34d399; }
+        .slice.placed.fresh .fill, .slice.placed.fresh:hover .fill { animation: fadeToGreen 1s ease-out; }
+        @keyframes fadeToGreen { from { fill: var(--accent); } to { fill: var(--accent-3); } }
+        .slice.placed.shake .fill { animation: fadeToRed 0.8s ease-out; }
+        @keyframes fadeToRed { from { fill: var(--accent-3); } to { fill: var(--wrong); } }
+        .slice.placed.shake .fill, .slice.placed.shake:hover .fill { fill: var(--wrong); }
+
+        .label  { font-family: inherit; font-size: 17px; font-weight: 600; fill: #d8c8ee; text-anchor: middle; }
+        .arrow  { font-family: system-ui, sans-serif; font-size: 40px; fill: #8b6bb0; text-anchor: middle; }
+        .qmark  { font-family: inherit; font-size: 64px; font-weight: 700; fill: #c4b5fd; text-anchor: middle; }
+
+        .barbg   { fill: var(--game-area-background); stroke: #8b6bb0; stroke-width: 3; }
+        .barfill { fill: var(--accent); stroke: #000; stroke-width: 2; }
+        .winner  { font-size: 34px; text-anchor: middle; }
+        .hideable { transition: opacity 0.2s ease; }
+        .hideable.off { opacity: 0; pointer-events: none; }
+        #game-area.peeking .hideable.off { opacity: 1; }
+
+        /* Help (hold) */
+        .ghost { fill: none; stroke: #ffffff; stroke-width: 5; stroke-dasharray: 8 6; stroke-linejoin: round; opacity: 0; pointer-events: none; }
+        #game-area.peeking .ghost { opacity: 1; animation: pulse 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+        .ring { fill: none; stroke: var(--grid-btn-help); stroke-width: 6; opacity: 0; pointer-events: none; }
+        #game-area.peeking .ring { opacity: 1; animation: pulse 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+
+        /* buttons under the scene */
+        #actions { flex: 0 0 var(--acth, 64px); display: flex; align-items: center; justify-content: center; gap: 12px; }
+        #actions.compact { flex-basis: 52px; }
+
+        .big {
+            height: 42px;
+            min-width: 110px;
+            padding: 0 20px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text);
+            background: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+            transition: background-color 0.25s ease, transform 0.25s ease;
+        }
+        .big:hover:not(:disabled) { transform: translateY(-2px); background: var(--grid-btn-hovered); }
+        .big:disabled { opacity: 0.5; }
+        .big.ghostbtn { background: var(--default-btn); }
+        .big.go { background: var(--accent-3); }
+        .big.go:hover:not(:disabled) { background: #059669; }
+
+        .opt {
+            flex: 1;
+            max-width: 190px;
+            height: 100%;
+            font-size: calc(var(--acth, 64px) * 0.5);
+            font-weight: 600;
+            color: var(--text);
+            background: var(--default-btn);
+            border: 2px solid var(--border);
+            border-radius: 18px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+        .opt.eqbtn { font-size: calc(var(--acth, 64px) * 0.3); }
+        .opt:hover:not(:disabled) { background: var(--grid-btn-hovered); color: var(--grid-btn-hovered-text); border-color: var(--grid-btn-hovered-border-color); }
+        .opt.wrong { background: var(--grid-btn-wrong); color: var(--grid-btn-wrong-text); border-color: var(--grid-btn-wrong-border-color); }
+        .opt.good { background: var(--grid-btn-selected); color: var(--grid-btn-selected-color); border-color: var(--grid-btn-selected-border-color); opacity: 1; }
+        .opt:disabled:not(.wrong):not(.good) { opacity: 0.6; }
+        #game-area.peeking .opt.right:not(:disabled) {
+            background: var(--grid-btn-help);
+            color: var(--grid-btn-help-text);
+            border-color: var(--grid-btn-help-border-color);
+            animation: pulse 0.9s ease-in-out infinite;
+        }
+
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+        @media (prefers-reduced-motion: reduce) {
+            .slice.shake, .slice.placed.fresh .fill, .slice.placed.shake .fill, #game-area.peeking .ghost, #game-area.peeking .ring, #game-area.peeking .opt.right { animation: none; }
+            .progress-bar-fill, .cool-btn, .hideable, .big, .opt { transition: none; }
+        }
+
+        /* =========================================
+           SUMMARY SCREEN
+        ========================================= */
+
+        /* Results Summary Screen */
+        #summary-screen {
+            display: none;
+            width: 100%;
+            max-width: 650px;
+            background: var(--game-area-background);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 36px;
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+        }
+
+        #summary-screen h2 {
+            margin-top: 0;
+            color: var(--correct);
+            font-size: 2rem;
+        }
+
+        .summary-table {
+            width: 100%;
+            margin: 24px 0;
+            border-collapse: collapse;
+        }
+
+        .summary-table th, .summary-table td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+        }
+
+        .summary-table th {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .summary-totals {
+            margin-top: 20px;
+            padding: 18px;
+            background: var( --summary-background);
+            border-radius: 14px;
+            display: flex;
+            justify-content: space-around;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .summary-totals strong {
+            color: var(--accent);
+        }
+
+        /* =========================================
+           RESPONSIVE
+        ========================================= */
+
+        @media (max-width: 700px) {
+            body { padding: 16px 12px 30px; }
+            h1, #progress-title { font-size: 1.9rem; }
+            #game-stats { gap: 12px; font-size: 0.95rem; padding: 9px 14px; }
+            #instruction-banner { border-radius: 18px; font-size: 0.95rem; padding: 12px 16px; }
+            #game-area { min-height: 260px; padding: 8px; }
+            .big { min-width: 96px; padding: 0 14px; }
+        }
+</style>
+</head>
+<body>
+<h1 id="game-title">Le frazioni</h1>
+<div id="game-stats">
+  <span>Round: <strong id="round-value">1 / 1</strong></span>
+  <span id="time-wrap">Tempo: <strong id="time-value">0s</strong></span>
+  <span>Tentativi: <strong id="moves-value">0</strong></span>
+  <span>Aiuti: <strong id="reveals-value">0</strong></span>
+</div>
+<h3 id="instruction-banner" aria-live="polite"><div class="info-main" id="info-main"></div></h3>
+<div class="controls" id="action-controls"><button id="reveal-btn" class="cool-btn"><span>💡 Help!</span></button></div>
+<div id="stage">
+  <div id="game-area">
+    <div id="eq" aria-live="polite"><div id="eqline"></div><div id="cap" class="hidden"></div></div>
+    <div id="scenewrap">
+      <svg id="scene" viewBox="0 0 600 300" preserveAspectRatio="xMidYMid meet" role="group" aria-label="I cerchi">
+        <g id="layer"></g><g id="draglayer"></g>
+      </svg>
+    </div>
+    <div id="actions"></div>
+  </div>
+</div>
+<h1 id="progress-title">Progresso</h1>
+<div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+
+<script>
+/* ROUNDS - edit here, from easy to hard.
+   mode: 'build' (drag parts into the circle) | 'compare' (which is bigger / equal) | 'match' (same amount, smaller parts)
+   dens: denominators used; count: questions per round; showFraction: (build) show the fraction while building
+   kinds: (compare) 'sameDen' | 'sameNum' | 'equal' | 'mixed'; visual: (compare) true = circles shown, false = numbers only */
+const ROUNDS = [
+  { title: 'Metà, terzi e quarti', mode: 'build',   dens: [2, 3, 4],       count: 5, showFraction: true },
+  { title: 'Sesti e ottavi',       mode: 'build',   dens: [6, 8],          count: 5 },
+  { title: 'Chi ne ha di più?',    mode: 'compare', dens: [2, 3, 4, 6, 8], count: 6, kinds: ['sameDen', 'sameNum', 'equal'], visual: true },
+  { title: 'Stessa quantità',      mode: 'match',   count: 5 },
+  { title: 'Chi ne ha di più? (numeri)', mode: 'compare', dens: [2, 3, 4, 6, 8], count: 6, kinds: ['sameDen', 'sameNum', 'equal', 'mixed'], visual: false },
+  { title: 'Ordini difficili',     mode: 'build',   dens: [5, 6, 8, 10],   count: 5 }
+];
+const NUM_WORDS = ['zero','uno','due','tre','quattro','cinque','sei','sette','otto','nove','dieci'];
+const PARTS = {2:['mezzo','mezzi'],3:['terzo','terzi'],4:['quarto','quarti'],5:['quinto','quinti'],6:['sesto','sesti'],7:['settimo','settimi'],8:['ottavo','ottavi'],9:['nono','noni'],10:['decimo','decimi']};
+const EQUAL_PAIRS = [[1,2,2,4],[1,2,3,6],[1,2,4,8],[1,3,2,6],[2,4,3,6],[2,3,4,6],[3,4,6,8]];
+const MATCH_REFS = [[1,2],[1,3],[2,3],[1,4],[3,4]];
+const MATCH_DENS = [4, 6, 8];
+
+function shuffled(arr, rand) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor((rand || Math.random)() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pick(arr, rand) { return arr[Math.floor((rand || Math.random)() * arr.length)]; }
+function compareFractions(a, b) { const l = a.n * b.d, r = b.n * a.d; return l > r ? 'L' : (l < r ? 'R' : 'E'); }
+function fractionWords(n, d) {
+  if (d === 2 && n === 1) return 'metà';
+  const p = PARTS[d] || ['parte', 'parti'];
+  return n === 1 ? 'un ' + p[0] : NUM_WORDS[n] + ' ' + p[1];
+}
+function frac(n, d) { return { n: n, d: d }; }
+function key(f) { return f.n + '/' + f.d; }
+
+function comparePair(kind, dens, rand) {
+  if (kind === 'sameDen') {
+    const d = pick(dens.filter(x => x >= 3), rand);
+    const ns = shuffled(Array.from({ length: d - 1 }, (_, i) => i + 1), rand);
+    return [frac(ns[0], d), frac(ns[1], d)];
+  }
+  if (kind === 'sameNum') {
+    const n = pick([1, 2, 3], rand);
+    const ds = shuffled(dens.filter(x => x > n), rand);
+    return [frac(n, ds[0]), frac(n, ds[1])];
+  }
+  if (kind === 'equal') {
+    const ok = EQUAL_PAIRS.filter(p => dens.indexOf(p[1]) !== -1 && dens.indexOf(p[3]) !== -1);
+    const p = pick(ok, rand);
+    return [frac(p[0], p[1]), frac(p[2], p[3])];
+  }
+  for (let t = 0; t < 200; t++) {
+    const d1 = pick(dens, rand), d2 = pick(dens, rand);
+    if (d1 === d2) continue;
+    const a = frac(1 + Math.floor((rand || Math.random)() * (d1 - 1)), d1);
+    const b = frac(1 + Math.floor((rand || Math.random)() * (d2 - 1)), d2);
+    if (Math.abs(a.n / a.d - b.n / b.d) >= 0.07) return [a, b];
+  }
+  return [frac(2, 3), frac(3, 4)];
+}
+
+function makeProblems(round, rand) {
+  const out = [];
+  if (round.mode === 'build') {
+    const pool = [];
+    round.dens.forEach(d => { for (let n = 1; n < d; n++) pool.push({ n: n, d: d }); });
+    return shuffled(pool, rand).slice(0, round.count);
+  }
+  if (round.mode === 'match') {
+    const pool = [];
+    MATCH_REFS.forEach(r => MATCH_DENS.forEach(d2 => {
+      if (d2 > r[1] && d2 % r[1] === 0) pool.push({ ref: frac(r[0], r[1]), d2: d2, n2: r[0] * d2 / r[1] });
+    }));
+    return shuffled(pool, rand).slice(0, round.count);
+  }
+  const seen = {};
+  const kinds = shuffled(round.kinds, rand);
+  let tries = 0;
+  while (out.length < round.count && tries++ < 2000) {
+    const kind = kinds[out.length % kinds.length];
+    const pair = comparePair(kind, round.dens, rand);
+    const k = pair.map(key).sort().join('|');
+    if (seen[k]) continue;
+    seen[k] = true;
+    const flip = (rand || Math.random)() < 0.5;
+    const a = flip ? pair[1] : pair[0], b = flip ? pair[0] : pair[1];
+    out.push({ a: a, b: b, kind: kind, ans: compareFractions(a, b) });
+  }
+  return out;
+}
+
+function sayCompare(p) {
+  const wa = fractionWords(p.a.n, p.a.d), wb = fractionWords(p.b.n, p.b.d);
+  if (p.ans === 'E') return wa + ' è uguale a ' + wb;
+  return p.ans === 'L' ? wa + ' è più grande di ' + wb : wb + ' è più grande di ' + wa;
+}
+</script>
+
+<script>
+const prefs = { showTime: true };
+
+const timeValueEl = document.getElementById('time-value');
+const movesValueEl = document.getElementById('moves-value');
+const revealsValueEl = document.getElementById('reveals-value');
+const roundValueEl = document.getElementById('round-value');
+const progressBarFill = document.getElementById('progress-bar-fill');
+const revealBtn = document.getElementById('reveal-btn');
+
+let elapsedSeconds = 0, elapsedTimerInterval = null, moveCount = 0, revealCount = 0, isPeeking = false;
+
+function startElapsedTimer() { stopElapsedTimer(); elapsedSeconds = 0; updateTimerDisplay(); elapsedTimerInterval = setInterval(() => { elapsedSeconds++; updateTimerDisplay(); }, 1000); }
+function stopElapsedTimer() { if (elapsedTimerInterval) { clearInterval(elapsedTimerInterval); elapsedTimerInterval = null; } }
+function updateTimerDisplay() { timeValueEl.textContent = elapsedSeconds + 's'; }
+function updateMovesDisplay() { movesValueEl.textContent = moveCount; }
+function updateRevealsDisplay() { revealsValueEl.textContent = revealCount; }
+function updateRoundDisplay() { roundValueEl.textContent = (roundIdx + 1) + ' / ' + ROUNDS.length; }
+function addMove() { moveCount++; updateMovesDisplay(); }
+function resetStats() { moveCount = 0; revealCount = 0; updateMovesDisplay(); updateRevealsDisplay(); }
+function setProgress(percent) { progressBarFill.style.width = Math.min(Math.max(percent, 0), 100) + '%'; }
+
+function onHelpStart() { frameEl.classList.add('peeking'); }
+function onHelpEnd() { frameEl.classList.remove('peeking'); }
+function showPeek() {
+  if (nextMode) { goNext(); return; }
+  if (isPeeking || revealBtn.disabled) return;
+  isPeeking = true; revealCount++; updateRevealsDisplay(); onHelpStart();
+}
+function hidePeek() { if (!isPeeking) return; isPeeking = false; onHelpEnd(); }
+
+revealBtn.addEventListener('mousedown', showPeek);
+revealBtn.addEventListener('touchstart', (e) => { e.preventDefault(); showPeek(); }, { passive: false });
+revealBtn.addEventListener('mouseup', hidePeek);
+revealBtn.addEventListener('mouseleave', hidePeek);
+revealBtn.addEventListener('touchend', hidePeek);
+revealBtn.addEventListener('touchcancel', hidePeek);
+revealBtn.addEventListener('blur', hidePeek);
+revealBtn.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); showPeek(); } });
+revealBtn.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') hidePeek(); });
+
+const NS = 'http://www.w3.org/2000/svg';
+const stageEl = document.getElementById('stage');
+const frameEl = document.getElementById('game-area');
+const eqLineEl = document.getElementById('eqline');
+const capEl = document.getElementById('cap');
+const sceneEl = document.getElementById('scene');
+const layerEl = document.getElementById('layer');
+const dragLayerEl = document.getElementById('draglayer');
+const actionsEl = document.getElementById('actions');
+const infoMainEl = document.getElementById('info-main');
+
+let roundIdx = 0, problems = [], probIdx = 0, prob = null;
+let d = 4, need = 0, boardHas = [], plateHas = [], wrongPicks = {};
+let reveal = false, done = false, problemsDone = 0, timerStarted = false, nextMode = false;
+let statusHtml = '', statusKind = '', drag = null;
+
+const TOTAL_PROBLEMS = ROUNDS.reduce((n, r) => n + r.count, 0);
+function round() { return ROUNDS[roundIdx]; }
+function mode() { return round().mode; }
+function plateCount() { return plateHas.filter(Boolean).length; }
+
+function make(tag, attrs) { const el = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(k => el.setAttribute(k, attrs[k])); return el; }
+function fracHtml(n, dd, cls) { return '<span class="frac ' + (cls || '') + '"><span class="fn">' + n + '</span><span class="fd">' + dd + '</span></span>'; }
+
+/* ---------- Info bar ---------- */
+function leadText() {
+  switch (mode()) {
+    case 'build': return round().showFraction ? 'Nel cerchio: ' + plateCount() + '/' + d : 'Trascina le parti nel cerchio';
+    case 'match': return 'Fai la stessa quantità';
+    default: return 'Quale è più grande?';
+  }
+}
+function renderInfo() {
+  infoMainEl.className = 'info-main' + (statusHtml && statusKind ? ' ' + statusKind : '');
+  infoMainEl.innerHTML = statusHtml || ('<span>' + leadText() + '</span><span class="cnt">Domanda ' + (probIdx + 1) + ' / ' + problems.length + '</span>');
+}
+function setStatus(html, kind) { statusHtml = html || ''; statusKind = kind || ''; renderInfo(); }
+
+/* ---------- The question on top ---------- */
+function renderQuestion(solved) {
+  const m = mode(), p = prob;
+  let html = '', cap = '';
+  if (m === 'build') {
+    html = '<span class="t">Prendi</span>' + fracHtml(p.n, p.d);
+    cap = fractionWords(p.n, p.d);
+  } else if (m === 'match') {
+    html = fracHtml(p.ref.n, p.ref.d) + '<span class="op">=</span>' + (solved ? fracHtml(p.n2, p.d2, 'res') : fracHtml('?', p.d2, 'q'));
+    cap = solved ? '' : 'Stessa quantità, con parti più piccole';
+  } else {
+    html = fracHtml(p.a.n, p.a.d) + '<span class="op">' + (solved ? (p.ans === 'E' ? '=' : '?') : '?') + '</span>' + fracHtml(p.b.n, p.b.d);
+    cap = solved ? sayCompare(p) : '';
+  }
+  eqLineEl.innerHTML = html;
+  capEl.textContent = cap;
+  capEl.classList.toggle('hidden', !cap);
+}
+
+/* ---------- Layout ---------- */
+function fitFonts() {
+  const g = getComputedStyle(frameEl);
+  const innerW = frameEl.clientWidth - parseFloat(g.paddingLeft) - parseFloat(g.paddingRight);
+  const innerH = frameEl.clientHeight - parseFloat(g.paddingTop) - parseFloat(g.paddingBottom);
+  const eqH = Math.max(76, Math.min(innerH * 0.27, 130));
+  const efs = Math.max(26, Math.min(eqH * 0.42, innerW / 8));
+  const actH = Math.max(46, Math.min(innerH * 0.17, 80));
+  frameEl.style.setProperty('--eqh', eqH + 'px');
+  frameEl.style.setProperty('--efs', efs.toFixed(1) + 'px');
+  frameEl.style.setProperty('--acth', actH + 'px');
+}
+function fitStage() {
+  const body = document.body, bcs = getComputedStyle(body);
+  const avail = body.clientHeight - parseFloat(bcs.paddingTop) - parseFloat(bcs.paddingBottom);
+  let used = 0;
+  Array.from(body.children).forEach(el => {
+    if (el === stageEl || el.tagName === 'SCRIPT') return;
+    const c = getComputedStyle(el);
+    if (c.display === 'none') return;
+    used += el.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom);
+  });
+  const scs = getComputedStyle(stageEl);
+  used += parseFloat(scs.marginTop) + parseFloat(scs.marginBottom);
+  const h = Math.max(340, avail - used);
+  stageEl.style.height = h + 'px';
+  frameEl.style.height = h + 'px';
+  frameEl.style.width = Math.min(stageEl.clientWidth, 720) + 'px';
+  fitFonts();
+}
+window.addEventListener('resize', fitStage);
+window.addEventListener('orientationchange', fitStage);
+window.addEventListener('load', fitStage);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitStage);
+
+/* ---------- Drawing circles (plain filled sectors) ---------- */
+function angle(i, n) { return -Math.PI / 2 + i * 2 * Math.PI / n; }
+function sectorPath(cx, cy, R, i, n) {
+  const a0 = angle(i, n), a1 = angle(i + 1, n);
+  const x0 = cx + R * Math.cos(a0), y0 = cy + R * Math.sin(a0);
+  const x1 = cx + R * Math.cos(a1), y1 = cy + R * Math.sin(a1);
+  return 'M' + cx + ' ' + cy + ' L' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + R + ' ' + R + ' 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' Z';
+}
+function slicePart(cx, cy, R, i, n, extra) {
+  const g = make('g', extra || {});
+  g.setAttribute('class', ((extra && extra.class) || '') + ' slice');
+  g.appendChild(make('path', { class: 'fill', d: sectorPath(cx, cy, R, i, n) }));
+  return g;
+}
+function hole(cx, cy, R, i, n) { return make('path', { class: 'hole', d: sectorPath(cx, cy, R, i, n) }); }
+function circleBase(cx, cy, R) { return make('circle', { class: 'base', cx: cx, cy: cy, r: R + 4 }); }
+function text(x, y, str, cls) { const t = make('text', { class: cls, x: x, y: y }); t.textContent = str; return t; }
+
+function wholeCircle(parent, cx, cy, R, k, n) {
+  parent.appendChild(circleBase(cx, cy, R));
+  for (let i = 0; i < n; i++) parent.appendChild(i < k ? slicePart(cx, cy, R, i, n) : hole(cx, cy, R, i, n));
+}
+
+function geometry() {
+  const m = mode();
+  if (m === 'build') return { board: { x: 150, y: 128, R: 104 }, plate: { x: 450, y: 128, R: 104 } };
+  if (m === 'match') return { ref: { x: 100, y: 120, R: 80 }, board: { x: 300, y: 120, R: 80 }, plate: { x: 500, y: 120, R: 80 } };
+  return { left: { x: 150, y: 118, R: 98 }, right: { x: 450, y: 118, R: 98 } };
+}
+
+function drawScene() {
+  layerEl.innerHTML = '';
+  const gm = geometry(), m = mode();
+  if (m === 'compare') { drawCompare(gm); return; }
+  const b = gm.board, p = gm.plate;
+  layerEl.appendChild(circleBase(b.x, b.y, b.R));
+  layerEl.appendChild(circleBase(p.x, p.y, p.R));
+  const tooMany = errorFlash;   // only when 'Ecco' was pressed with the wrong number
+  errorFlash = false;
+  for (let i = 0; i < d; i++) {
+    layerEl.appendChild(boardHas[i] ? slicePart(b.x, b.y, b.R, i, d, { 'data-where': 'board', 'data-i': i }) : hole(b.x, b.y, b.R, i, d));
+    layerEl.appendChild(plateHas[i] ? slicePart(p.x, p.y, p.R, i, d, { 'data-where': 'plate', 'data-i': i, class: 'placed' + (i === freshSlot ? ' fresh' : '') + (tooMany ? ' shake' : '') }) : hole(p.x, p.y, p.R, i, d));
+  }
+  freshSlot = -1;
+  for (let i = 0; i < need; i++) if (!plateHas[i]) layerEl.appendChild(make('path', { class: 'ghost', d: sectorPath(p.x, p.y, p.R, i, d) }));
+  layerEl.appendChild(make('circle', { class: 'ring', cx: p.x, cy: p.y, r: p.R + 14 }));
+
+  if (m === 'match') {
+    wholeCircle(layerEl, gm.ref.x, gm.ref.y, gm.ref.R, prob.ref.n, prob.ref.d);
+    layerEl.appendChild(text(gm.ref.x, 248, 'Da copiare', 'label'));
+    layerEl.appendChild(text(gm.board.x, 248, 'Parti', 'label'));
+    layerEl.appendChild(text(gm.plate.x, 248, 'Il tuo cerchio', 'label'));
+    layerEl.appendChild(text(200, 134, '➜', 'arrow'));
+    layerEl.appendChild(text(400, 134, '➜', 'arrow'));
+  } else {
+    layerEl.appendChild(text(b.x, 262, 'Intero', 'label'));
+    layerEl.appendChild(text(p.x, 262, 'Il tuo cerchio', 'label'));
+    layerEl.appendChild(text(300, 142, '➜', 'arrow'));
+  }
+}
+
+function drawCompare(gm) {
+  const sides = [['L', gm.left, prob.a], ['R', gm.right, prob.b]];
+  const shown = round().visual || reveal || done;
+  const circles = make('g', { class: 'hideable' + (shown ? '' : ' off') });
+  sides.forEach(s => wholeCircle(circles, s[1].x, s[1].y, s[1].R, s[2].n, s[2].d));
+  layerEl.appendChild(circles);
+
+  const bars = make('g', { class: 'hideable' + ((reveal || done) ? '' : ' off') });
+  sides.forEach(s => {
+    const w = 190, x0 = s[1].x - w / 2, y0 = 236;
+    bars.appendChild(make('rect', { class: 'barbg', x: x0, y: y0, width: w, height: 22, rx: 8 }));
+    bars.appendChild(make('rect', { class: 'barfill', x: x0, y: y0, width: Math.max(2, w * s[2].n / s[2].d), height: 22, rx: 8 }));
+    if (done && prob.ans === s[0]) bars.appendChild(text(s[1].x, 226, '⭐', 'winner'));
+  });
+  layerEl.appendChild(bars);
+  layerEl.appendChild(text(300, 140, done && prob.ans === 'E' ? '=' : '?', 'qmark'));
+  if (prob.ans !== 'E') {
+    const big = prob.ans === 'L' ? gm.left : gm.right;
+    layerEl.appendChild(make('circle', { class: 'ring', cx: big.x, cy: big.y, r: big.R + 14 }));
+  }
+}
+
+/* ---------- Buttons ---------- */
+function renderActions() {
+  actionsEl.classList.toggle('compact', mode() !== 'compare');
+  if (mode() === 'compare') {
+    const p = prob;
+    actionsEl.innerHTML =
+      '<button type="button" class="opt' + (p.ans === 'L' ? ' right' : '') + (wrongPicks.L ? ' wrong' : '') + '" data-pick="L"' + (wrongPicks.L ? ' disabled' : '') + '>' + fracHtml(p.a.n, p.a.d) + '</button>' +
+      '<button type="button" class="opt eqbtn' + (p.ans === 'E' ? ' right' : '') + (wrongPicks.E ? ' wrong' : '') + '" data-pick="E"' + (wrongPicks.E ? ' disabled' : '') + '>Uguali</button>' +
+      '<button type="button" class="opt' + (p.ans === 'R' ? ' right' : '') + (wrongPicks.R ? ' wrong' : '') + '" data-pick="R"' + (wrongPicks.R ? ' disabled' : '') + '>' + fracHtml(p.b.n, p.b.d) + '</button>';
+  } else {
+    actionsEl.innerHTML = '<button type="button" class="big ghostbtn" id="clear-btn">↺ Svuota</button><button type="button" class="big go" id="ok-btn">✔ Ecco!</button>';
+  }
+}
+function setButtons(enabled) { Array.from(actionsEl.querySelectorAll('button')).forEach(b => { b.disabled = !enabled || done || b.classList.contains('wrong'); }); }
+function startTimerOnce() { if (timerStarted) return; timerStarted = true; startElapsedTimer(); }
+
+/* ---------- Moving parts: drag or tap ---------- */
+/* each returns where the slice landed (or -1) */
+let freshSlot = -1;   // plate slot just filled: it fades orange -> green
+function toPlate(i) { const slot = plateHas.indexOf(false); if (!boardHas[i] || slot === -1) return -1; boardHas[i] = false; plateHas[slot] = true; freshSlot = slot; return slot; }
+function toBoard(s) { if (!plateHas[s]) return -1; plateHas[s] = false; const b = boardHas.indexOf(false); boardHas[b] = true; return b; }
+
+function afterMove() { startTimerOnce(); if (statusKind === 'retry') setStatus(''); drawScene(); renderInfo(); }
+function toSky(e) { const pt = sceneEl.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(sceneEl.getScreenCTM().inverse()); return { x: p.x, y: p.y }; }
+function insideCircle(p, c) { return Math.hypot(p.x - c.x, p.y - c.y) <= c.R + 16; }
+
+sceneEl.addEventListener('pointerdown', (e) => {
+  if (done || (mode() !== 'build' && mode() !== 'match')) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const el = e.target.closest('.slice');
+  if (!el) return;
+  e.preventDefault();
+  drag = { el: el, where: el.dataset.where, i: parseInt(el.dataset.i, 10), sx: e.clientX, sy: e.clientY, p0: toSky(e), moved: false, ghost: null, pid: e.pointerId };
+  try { sceneEl.setPointerCapture(e.pointerId); } catch (err) {}
+});
+sceneEl.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) {
+    drag.moved = true;
+    drag.ghost = drag.el.cloneNode(true);
+    drag.ghost.setAttribute('class', 'slice-drag');
+    dragLayerEl.appendChild(drag.ghost);
+    drag.el.classList.add('dragging');
+  }
+  if (drag.moved) {
+    const p = toSky(e);
+    drag.ghost.setAttribute('transform', 'translate(' + (p.x - drag.p0.x).toFixed(1) + ' ' + (p.y - drag.p0.y).toFixed(1) + ')');
+  }
+});
+function endDrag(e, cancelled) {
+  if (!drag || (e && e.pointerId !== drag.pid)) return;
+  const d0 = drag;
+  drag = null;
+  dragLayerEl.innerHTML = '';
+  d0.el.classList.remove('dragging');
+  if (cancelled) return;
+  const gm = geometry();
+  const toP = d0.where === 'board';
+  if (d0.moved) {
+    const p = toSky(e);
+    if (!insideCircle(p, toP ? gm.plate : gm.board)) { drawScene(); return; }
+  }
+  if (toP) toPlate(d0.i); else toBoard(d0.i);
+  afterMove();
+}
+sceneEl.addEventListener('pointerup', (e) => endDrag(e, false));
+sceneEl.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+/* ---------- Checking ---------- */
+let errorFlash = false;
+function checkPlate() {
+  if (done) return;
+  startTimerOnce(); addMove();
+  const c = plateCount();
+  if (mode() === 'build') {
+    if (c === need) { solved(); return; }
+    setStatus('Nel cerchio ci sono ' + c + ' parti su ' + d, 'retry');
+    errorFlash = true; drawScene();
+    return;
+  }
+  const cmp = compareFractions(frac(c, d), prob.ref);
+  if (cmp === 'E' && c > 0) { solved(); return; }
+  setStatus(cmp === 'L' ? "Ce n'è troppa: togli una parte" : 'Ne serve di più', 'retry');
+  errorFlash = true; drawScene();
+}
+function onPick(choice) {
+  if (done || wrongPicks[choice]) return;
+  startTimerOnce(); addMove();
+  if (choice === prob.ans) { solved(); return; }
+  wrongPicks[choice] = true;
+  reveal = true;
+  drawScene(); renderActions(); setButtons(true);
+  setStatus('Guarda bene le parti', 'retry');
+}
+actionsEl.addEventListener('click', (e) => {
+  if (e.target.closest('#clear-btn')) {
+    if (done) return;
+    boardHas = new Array(d).fill(true);
+    plateHas = new Array(d).fill(false);
+    setStatus(''); drawScene(); renderInfo();
+    return;
+  }
+  if (e.target.closest('#ok-btn')) { checkPlate(); return; }
+  const b = e.target.closest('[data-pick]');
+  if (b) onPick(b.dataset.pick);
+});
+
+/* ---------- Solved ---------- */
+function solved() {
+  done = true;
+  hidePeek(); drawScene(); renderQuestion(true);
+  Array.from(actionsEl.querySelectorAll('button')).forEach(b => {
+    b.disabled = true;
+    if (b.classList.contains('opt') && b.dataset.pick === prob.ans) b.classList.add('good');
+  });
+  problemsDone++;
+  setProgress((problemsDone / TOTAL_PROBLEMS) * 100);
+  const lastProb = probIdx === problems.length - 1;
+  const lastRound = roundIdx === ROUNDS.length - 1;
+  if (lastProb && lastRound) stopElapsedTimer();
+  setStatus('');   // the banner keeps its usual text
+  setNextMode(true, lastProb && lastRound);
+}
+
+/* ---------- Rounds and questions ---------- */
+function setNextMode(on, isLast) {
+  nextMode = on;
+  revealBtn.classList.toggle('next-mode', on);
+  revealBtn.querySelector('span').textContent = on ? (isLast ? '🔄 Gioca ancora' : '➡️ Prossimo round') : '💡 Help!';
+}
+function loadProblem() {
+  prob = problems[probIdx];
+  const m = mode();
+  if (m === 'build') { d = prob.d; need = prob.n; }
+  else if (m === 'match') { d = prob.d2; need = prob.n2; }
+  boardHas = new Array(d).fill(true);
+  plateHas = new Array(d).fill(false);
+  wrongPicks = {}; reveal = false; done = false; drag = null;
+  dragLayerEl.innerHTML = '';
+  hidePeek(); setNextMode(false);
+  updateRoundDisplay(); setStatus(''); renderQuestion(false); fitFonts(); drawScene(); renderActions(); setButtons(true); renderInfo();
+}
+function goNext() {
+  if (!done) return;
+  if (probIdx < problems.length - 1) { probIdx++; loadProblem(); }
+  else if (roundIdx < ROUNDS.length - 1) { roundIdx++; startRound(); }
+  else { roundIdx = 0; initGame(); }
+}
+function startRound() { problems = makeProblems(round()); probIdx = 0; loadProblem(); }
+function initGame() {
+  stopElapsedTimer(); timerStarted = false; elapsedSeconds = 0; updateTimerDisplay(); resetStats();
+  problemsDone = 0; setProgress(0);
+  document.getElementById('time-wrap').hidden = !prefs.showTime;
+  startRound(); fitStage();
+}
+initGame();
+document.body.classList.add('loaded');
+</script>
+</body>
+</html>
