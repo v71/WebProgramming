@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz addizioni</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+
+    <style>
+
+        /* =========================================
+           GAME AREA
+        ========================================= */
+
+        #game-area {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: stretch;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+            margin-bottom: 15px;
+            padding: 24px;
+            border-radius: 20px;
+            background: var(--game-area-background);
+            border: 2px solid var(--border);
+            box-shadow: var(--shadow-md);
+        }
+
+    </style>
+
+    <style>
+
+        button:hover {
+            filter: brightness(1.05);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: none;
+            box-shadow: none !important;
+            transform: none !important;
+        }
+
+        /* Sinistra: riquadro bianco con la domanda (al posto dell'immagine) */
+        #question-container {
+            flex: 2 1 0;
+            min-width: 440px;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            align-self: stretch;
+            box-sizing: border-box;
+            padding: 12px;
+            overflow: hidden;
+            border: 2px solid #000000;
+            border-radius: 14px;
+            background-color: var(--default-btn);   /* stesso viola dei pulsanti di risposta */
+        }
+
+        .question-text {
+            margin: 0;
+            font-size: clamp(2.5rem, 7vw, 5rem);
+            font-weight: 600;
+            text-align: center;
+            color: #ffffff;
+            text-shadow:
+                -2px -2px 0 #000,
+                 2px -2px 0 #000,
+                -2px  2px 0 #000,
+                 2px  2px 0 #000;
+        }
+
+        /* La domanda è una riga di bitmap: cifre, "+" e "=" */
+        .question-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            max-width: 100%;
+        }
+        .question-row img {
+            height: clamp(60px, 11vw, 120px);   /* altezza di ogni simbolo */
+            width: auto;
+            min-width: 0;
+            object-fit: contain;
+            display: block;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        /* Destra: le 3 risposte impilate, alte quanto il riquadro della domanda */
+        #options-container {
+            flex: 1 1 0;
+            min-width: 220px;
+            display: flex;
+            flex-direction: column;
+            justify-content: stretch;
+            align-items: stretch;
+            gap: 8px;
+            padding: 0;
+            margin: 0;
+            border: none;
+            background: none;
+            box-shadow: none;
+            align-self: stretch;
+            box-sizing: border-box;
+        }
+
+        .option-card {
+            flex: 1;               /* i pulsanti si dividono l'altezza in parti uguali */
+            min-height: 0;
+            width: 100%;
+            background: #7931b4;
+            color: #ffffff;
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            padding: 6px 16px;
+            font-size: 3rem;
+            font-weight: 600;
+            line-height: 1.3;
+            white-space: normal;
+            cursor: pointer;
+            user-select: none;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+
+            text-shadow:
+            -1px -1px 0 #000,
+             1px -1px 0 #000,
+            -1px  1px 0 #000,
+             1px  1px 0 #000;
+        }
+
+        .option-card:hover {
+            border-color: var(--grid-btn-hovered-border-color);
+            background: var(--grid-btn-hovered);
+            color: var(--grid-btn-hovered-text);
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-md);
+            z-index: 5;
+        }
+
+        .option-card.correct-option {
+            background: var(--grid-btn-selected) !important;
+            color: var(--grid-btn-selected-color) !important;
+            border-color: var(--grid-btn-selected-border-color) !important;
+            transform: none !important;
+            box-shadow: var(--shadow-sm) !important;
+            opacity: 1 !important;
+            cursor: default !important;
+        }
+
+        .option-card.wrong-option {
+            border-color: #ef4444;
+            background-color: rgba(239, 68, 68, 0.05);
+            color:#ef4444;
+            animation: shake 0.4s ease;
+        }
+
+        .option-card.disabled-option {
+            opacity: 0.5;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .option-card.disabled-option:not(.wrong-option) {
+            transform: none !important;
+        }
+
+        .option-card.wrong-option.disabled-option {
+            opacity: 1;   /* resta tutto rosso, senza sbiadire */
+        }
+
+        .option-card.peek {
+            border-color: var(--correct);
+            background: #10b981;
+            color: var(--correct);
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.15);
+        }
+
+    </style>
+
+
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">
+        Quiz addizioni
+    </h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats">
+        <span>Round: <strong id="progress-value">0</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INFORMATION / INSTRUCTION BOX -->
+    <h3 id="instruction-banner" class="stats-style">Risolvi l'addizione e clicca la risposta giusta.</h3>
+
+    <div class="controls" id="action-controls">
+        <button id="next-btn" class="cool-btn smooth-hidden">
+            <span><span class="btn-text">Caricamento...</span></span>
+        </button>
+        <button id="reveal-btn" class="cool-btn">
+            <span>💡 <span class="btn-text">Help!</span></span>
+        </button>
+    </div>
+
+    <!-- GAME AREA -->
+    <div id="game-area">
+        <div id="question-container"></div>
+        <div id="options-container"></div>
+    </div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">
+        Progresso
+    </h1>
+    <div class="progress-bar-container">
+        <div
+            id="progress-bar-fill"
+            class="progress-bar-fill"
+            style="width: 0%;">
+        </div>
+    </div>
+
+    <div id="summary-screen">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Addizione</th>
+                    <th>Tempo</th>
+                    <th>Mosse</th>
+                    <th>Aiuti</th>
+                    <th>Metric</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody">
+            </tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals">
+        </div>
+    </div>
+
+    <!-- LOGIC -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const DEFAULT_JSON = 'quiz-addizioni.json';
+            const DEFAULT_ROUNDS = 8;       // round da giocare se il JSON non dice altro
+            const DEFAULT_MIN_VALUE = -9;   // valore minimo ammesso (addendi e risultato)
+            const DEFAULT_MAX_VALUE = 9;    // valore massimo ammesso (addendi e risultato)
+            const ANSWERS = 3;              // pulsanti di risposta per round
+            // Simboli che servono per disegnare la domanda (chiavi dell'oggetto "symbols" nel JSON)
+            const SYMBOL_KEYS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+', '-', '='];
+
+            const gameArea = document.getElementById('game-area');
+            const progressValueEl = document.getElementById('progress-value');
+            const timeValueEl = document.getElementById('time-value');
+            const movesValueEl = document.getElementById('moves-value');
+            const revealsValueEl = document.getElementById('reveals-value');
+            const revealBtn = document.getElementById('reveal-btn');
+            const progressBarFill = document.getElementById('progress-bar-fill');
+            const instructionBanner = document.getElementById('instruction-banner');
+            const gameTitle = document.getElementById('game-title');
+            const gameStats = document.getElementById('game-stats');
+            const actionControls = document.getElementById('action-controls');
+            const progressTitle = document.getElementById('progress-title');
+            const progressContainer = document.querySelector('.progress-bar-container');
+
+            let elapsedSeconds = 0;
+            let moveCount = 0;
+            let revealCount = 0;
+            let elapsedTimerInterval = null;
+
+            let totalMoveCount = 0;
+            let totalRevealCount = 0;
+            let totalElapsedSeconds = 0;
+
+            const nextBtn = document.getElementById('next-btn');
+            const questionContainer = document.getElementById('question-container');
+            const optionsContainer = document.getElementById('options-container');
+            const summaryScreen = document.getElementById('summary-screen');
+            const summaryTbody = document.getElementById('summary-tbody');
+            const summaryTotals = document.getElementById('summary-totals');
+
+            let ROUNDS = [];            // {a, b, answer, label}
+            let currentRoundIndex = 0;
+            let roundResults = [];
+            let roundCompleted = false;
+            let isPeeking = false;
+            let optionElements = [];
+            let currentRound = null;
+            let symbols = {};           // simbolo -> percorso della bitmap (solo quelle caricate)
+            let allowNegative = true;   // false se il valore minimo non è negativo
+
+            function startElapsedTimer() {
+                stopElapsedTimer();
+                elapsedSeconds = 0;
+                updateTimerDisplay();
+                elapsedTimerInterval = setInterval(() => {
+                    elapsedSeconds++;
+                    totalElapsedSeconds++;
+                    updateTimerDisplay();
+                }, 1000);
+            }
+
+            function stopElapsedTimer() {
+                if (elapsedTimerInterval) {
+                    clearInterval(elapsedTimerInterval);
+                    elapsedTimerInterval = null;
+                }
+            }
+
+            function updateTimerDisplay() {
+                timeValueEl.textContent = totalElapsedSeconds + 's';
+            }
+
+            function updateMovesDisplay() {
+                movesValueEl.textContent = totalMoveCount;
+            }
+
+            function updateRevealsDisplay() {
+                revealsValueEl.textContent = totalRevealCount;
+            }
+
+            function shuffleArray(array) {
+                let arr = [...array];
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                return arr;
+            }
+
+            // Addizione come testo: il segno resta attaccato al numero, senza parentesi.
+            // Es. -9 +4 =   oppure   9 -4 =
+            function formatAddition(a, b) {
+                return `${a} ${b < 0 ? '-' : '+'}${Math.abs(b)} =`;
+            }
+
+            const spoken = n => (n < 0 ? `meno ${-n}` : String(n));
+
+            // Domanda = riga di bitmap, es. 12 + 3 = -> [1][2][+][3][=]
+            // Se la bitmap di un simbolo manca, quel simbolo torna testo (il gioco funziona comunque)
+            function buildQuestion(round) {
+                const row = document.createElement('div');
+                row.className = 'question-row';
+                row.setAttribute('role', 'img');
+                row.setAttribute('aria-label',
+                    `${spoken(round.a)} ${round.b < 0 ? 'meno' : 'più'} ${Math.abs(round.b)} uguale a`);
+
+                // Es. -9 +4 = -> [-][9][+][4][=]   e   9 -4 = -> [9][-][4][=]
+                const tokens = [
+                    ...String(round.a),
+                    round.b < 0 ? '-' : '+',
+                    ...String(Math.abs(round.b)),
+                    '='
+                ];
+                tokens.forEach(token => {
+                    if (symbols[token]) {
+                        const img = new Image();
+                        img.src = symbols[token];
+                        img.alt = '';
+                        img.draggable = false;
+                        row.appendChild(img);
+                    } else {
+                        const span = document.createElement('span');
+                        span.className = 'question-text';
+                        span.textContent = (token === '-') ? '\u2212' : token;   // meno vero per il testo
+                        row.appendChild(span);
+                    }
+                });
+                return row;
+            }
+
+            // Precarica le bitmap: quelle che non si caricano vengono scartate (fallback a testo)
+            function loadSymbols(raw) {
+                const keys = SYMBOL_KEYS.filter(k => typeof raw[k] === 'string' && raw[k].trim() !== '');
+                return Promise.all(keys.map(k => new Promise(resolve => {
+                    const path = raw[k].trim();
+                    const img = new Image();
+                    img.onload = () => { symbols[k] = path; resolve(); };
+                    img.onerror = () => { console.warn(`Immagine non trovata: ${path}`); resolve(); };
+                    img.src = path;
+                })));
+            }
+
+            function loadRound(index) {
+                if (index >= ROUNDS.length) {
+                    progressBarFill.style.width = '100%';
+                    showSummaryScreen();
+                    return;
+                }
+
+                const progressRatio = (index / ROUNDS.length) * 100;
+                progressBarFill.style.width = progressRatio + '%';
+
+                currentRound = ROUNDS[index];
+
+                roundCompleted = false;
+                moveCount = 0;
+                revealCount = 0;
+                optionElements = [];
+
+                progressValueEl.textContent = `${index + 1} / ${ROUNDS.length}`;
+                updateMovesDisplay();
+                updateRevealsDisplay();
+                startElapsedTimer();
+
+                nextBtn.classList.add('smooth-hidden');
+                revealBtn.classList.remove('smooth-hidden');
+                revealBtn.disabled = false;
+
+                // Domanda (riquadro bianco a sinistra)
+                questionContainer.replaceChildren(buildQuestion(currentRound));
+
+                // Risposte sbagliate: vicine a quella giusta (±1..3), distinte (negative solo se ammesso)
+                const correct = currentRound.answer;
+                const wrongPool = [];
+                for (let d = -3; d <= 3; d++) {
+                    const v = correct + d;
+                    if (d !== 0 && (allowNegative || v >= 0)) wrongPool.push(v);
+                }
+                const values = shuffleArray([correct, ...shuffleArray(wrongPool).slice(0, ANSWERS - 1)]);
+
+                optionsContainer.replaceChildren();
+                values.forEach((value) => {
+                    const optionEl = document.createElement('div');
+                    optionEl.classList.add('option-card');
+                    optionEl.textContent = String(value);
+                    optionEl.dataset.isCorrect = (value === correct) ? 'true' : 'false';
+
+                    optionEl.addEventListener('click', () => handleOptionClick(optionEl));
+
+                    optionsContainer.appendChild(optionEl);
+                    optionElements.push(optionEl);
+                });
+            }
+
+            async function handleOptionClick(optionEl) {
+                if (roundCompleted || optionEl.classList.contains('disabled-option')) return;
+
+                if (optionEl.dataset.isCorrect === 'true') {
+                    roundCompleted = true;
+                    stopElapsedTimer();
+
+                    moveCount++;
+                    totalMoveCount++;
+                    updateMovesDisplay();
+
+                    // Applica SUBITO lo stile corretto prima dell'animazione
+                    optionEl.classList.add('correct-option');
+                    optionElements.forEach(el => {
+                        el.classList.remove('peek');
+                        if (el !== optionEl) el.classList.add('disabled-option');
+                    });
+
+                    if (typeof Checkmark !== 'undefined') {
+                        try {
+                            await Checkmark.show({
+                                element: optionEl,
+                                size: 48,
+                                rise: 70,
+                                duration: 1600
+                            });
+                        } catch (err) {
+                            console.warn('Checkmark animation failed:', err);
+                        }
+                    }
+
+                    progressBarFill.style.width = (((currentRoundIndex + 1) / ROUNDS.length) * 100) + '%';
+
+                    const wrongAttempts = moveCount - 1;
+                    const metricValue = Math.max(0, 100 - (wrongAttempts * 20) - (revealCount * 20));
+
+                    roundResults.push({
+                        label: currentRound.label,
+                        time: elapsedSeconds + 's',
+                        moves: moveCount,
+                        reveals: revealCount,
+                        metric: metricValue
+                    });
+
+                    if (currentRoundIndex === ROUNDS.length - 1) {
+                        nextBtn.querySelector('.btn-text').textContent = "✓ Fatto";
+
+                        if (typeof Confetti !== 'undefined') {
+                            try {
+                                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
+                                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                                await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
+                            } catch (err) {
+                                console.warn('Confetti animation failed:', err);
+                            }
+                        }
+
+                    } else {
+                        nextBtn.querySelector('.btn-text').textContent = "▶ Prossimo round";
+                    }
+
+                    revealBtn.classList.add('smooth-hidden');
+                    nextBtn.classList.remove('smooth-hidden');
+
+                } else {
+                    moveCount++;
+                    totalMoveCount++;
+                    updateMovesDisplay();
+                    optionEl.classList.add('wrong-option');
+                    optionEl.addEventListener('animationend', () => {
+                        optionEl.classList.remove('wrong-option');
+                    }, { once: true });
+                }
+            }
+
+            nextBtn.addEventListener('click', () => {
+                if (currentRoundIndex === ROUNDS.length - 1) {
+                    progressBarFill.style.width = '100%';
+                    showSummaryScreen();
+                } else {
+                    currentRoundIndex++;
+                    loadRound(currentRoundIndex);
+                }
+            });
+
+            // Riga del riepilogo: i testi vanno sempre con textContent
+            function addSummaryRow(values, bold) {
+                const row = document.createElement('tr');
+                values.forEach(text => {
+                    const td = document.createElement('td');
+                    if (bold) {
+                        const strong = document.createElement('strong');
+                        strong.textContent = text;
+                        td.appendChild(strong);
+                    } else {
+                        td.textContent = text;
+                    }
+                    row.appendChild(td);
+                });
+                summaryTbody.appendChild(row);
+            }
+
+            function showSummaryScreen() {
+                gameTitle.style.display = 'none';
+                gameArea.style.display = 'none';
+                instructionBanner.style.display = 'none';
+                gameStats.style.display = 'none';
+                progressTitle.style.display = 'none';
+                progressContainer.style.display = 'none';
+                actionControls.style.display = 'none';
+
+                summaryTbody.replaceChildren();
+                let totalMetric = 0;
+                let sumMoves = 0;
+                let sumReveals = 0;
+                let sumSeconds = 0;
+
+                roundResults.forEach(res => {
+                    totalMetric += res.metric;
+                    sumMoves += res.moves;
+                    sumReveals += res.reveals;
+                    sumSeconds += parseInt(res.time, 10);
+
+                    addSummaryRow([res.label, res.time, res.moves, res.reveals, res.metric.toFixed(2)]);
+                });
+
+                // Riga dei totali
+                addSummaryRow(['Totale', sumSeconds + 's', sumMoves, sumReveals, ''], true);
+
+                const averageMetric = roundResults.length > 0 ? totalMetric / roundResults.length : 0;
+                const normalizedScore = Math.min(Math.max(averageMetric, 0), 100);
+
+                summaryTotals.innerHTML = `
+                    <div>Media: <strong>${averageMetric.toFixed(2)}</strong></div>
+                    <div>Punteggio: <strong>${normalizedScore.toFixed(1)} / 100</strong></div>
+                `;
+                summaryScreen.style.display = 'block';
+            }
+
+            function showPeek() {
+                if (roundCompleted || isPeeking || revealBtn.disabled) return;
+                isPeeking = true;
+                revealCount++;
+                totalRevealCount++;
+                updateRevealsDisplay();
+                const correctEl = optionElements.find(el => el.dataset.isCorrect === 'true');
+                if (correctEl) correctEl.classList.add('peek');
+            }
+
+            function hidePeek() {
+                if (!isPeeking) return;
+                isPeeking = false;
+                optionElements.forEach(el => el.classList.remove('peek'));
+            }
+
+            async function initGame() {
+                try {
+                    // Il file JSON può essere passato nell'URL con ?json=nomefile.json
+                    const params = new URLSearchParams(window.location.search);
+                    const jsonFile = params.get('json') || DEFAULT_JSON;
+                    const response = await fetch(jsonFile);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error: ${response.status}`);
+                    }
+                    const data = await response.json();
+
+                    if (data.title) gameTitle.textContent = data.title;
+                    if (typeof data.instruction === 'string' && data.instruction.trim() !== '') {
+                        instructionBanner.textContent = data.instruction.trim();
+                    }
+
+                    // Impostazioni dal JSON (con valori di riserva)
+                    const posInt = (v, fallback) => (Number.isInteger(v) && v > 0 ? v : fallback);
+                    const wanted = posInt(data.rounds, DEFAULT_ROUNDS);
+                    let minValue = Number.isInteger(data.minValue) ? data.minValue : DEFAULT_MIN_VALUE;
+                    let maxValue = Number.isInteger(data.maxValue) ? data.maxValue : DEFAULT_MAX_VALUE;
+                    if (minValue >= maxValue) {
+                        console.warn('minValue deve essere minore di maxValue: uso i valori di riserva.');
+                        minValue = DEFAULT_MIN_VALUE;
+                        maxValue = DEFAULT_MAX_VALUE;
+                    }
+                    allowNegative = minValue < 0;
+
+                    // Tutte le addizioni possibili, mescolate: nessuna si ripete nella partita.
+                    // Addendi e risultato restano tra minValue e maxValue; lo zero non è usato come addendo.
+                    const pairs = [];
+                    for (let a = minValue; a <= maxValue; a++) {
+                        if (a === 0) continue;
+                        for (let b = minValue; b <= maxValue; b++) {
+                            if (b === 0) continue;
+                            const sum = a + b;
+                            if (sum < minValue || sum > maxValue) continue;
+                            pairs.push({ a, b, answer: sum, label: formatAddition(a, b) });
+                        }
+                    }
+                    if (pairs.length === 0) {
+                        throw new Error('Impostazioni non valide: nessuna addizione possibile.');
+                    }
+                    ROUNDS = shuffleArray(pairs).slice(0, Math.min(wanted, pairs.length));
+
+                    // Bitmap dei simboli (cifre 0-9, "+" e "=")
+                    const rawSymbols = (data.symbols && typeof data.symbols === 'object') ? data.symbols : {};
+                    await loadSymbols(rawSymbols);
+                } catch (err) {
+                    console.error('Could not load JSON file:', err);
+                }
+
+                if (ROUNDS.length === 0) {
+                    instructionBanner.textContent = 'Errore nel caricamento del gioco.';
+                    document.body.classList.add('loaded');
+                    return;
+                }
+
+                loadRound(currentRoundIndex);
+                document.body.classList.add('loaded');
+            }
+
+            revealBtn.addEventListener('mousedown', showPeek);
+            revealBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                showPeek();
+            }, { passive: false });
+
+            revealBtn.addEventListener('mouseup', hidePeek);
+            revealBtn.addEventListener('mouseleave', hidePeek);
+            revealBtn.addEventListener('touchend', hidePeek);
+            revealBtn.addEventListener('touchcancel', hidePeek);
+
+            initGame();
+        });
+    </script>
+
+</body>
+</html>
