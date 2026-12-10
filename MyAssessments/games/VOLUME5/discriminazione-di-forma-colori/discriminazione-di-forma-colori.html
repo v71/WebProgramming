@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discriminazione di forma</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* Colori delle caselle: cambia qui per cambiare l'aspetto di tutte le figure */
+        :root {
+            --cell-bg: #fdf6e3;
+            --cell-hover-border: var(--accent);
+            --cell-error-bg: #fecaca;
+            /* Misure impostate da fitGrid() in base allo schermo */
+            --grid-size: 560px;          /* lato della griglia */
+            --model-w: 252px;            /* larghezza del pannello modello */
+            --model-h: 560px;            /* altezza del pannello modello */
+            --stage-w: 828px;            /* larghezza di modello + griglia */
+            --stage-gap: 16px;
+            --area-padding: 32px;        /* margine tra griglia e bordo dell'area di gioco */
+        }
+
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 8px 24px;
+            font-size: 1.3rem;
+            font-weight: 400;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        /* Icona del pulsante Aiuto: contorno sottile, ferma in hover/focus/active */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+        #reveal-btn:disabled { opacity: 0.5; }
+
+        /* Layout compatto: tutta l'interfaccia entra in una sola schermata */
+        body { min-height: 0; padding: 10px 12px; }
+        h1 { font-size: 1.6rem; margin: 0 0 6px; }
+        #progress-title { font-size: 1.1rem; margin: 0 0 6px; }
+        #game-stats { margin: 0 0 8px; padding: 6px 16px; font-size: 0.95rem; }
+        #instruction-banner { margin: 0 0 8px; padding: 6px 16px; font-size: 0.95rem; border-radius: 18px; }
+        .controls { margin-bottom: 8px; min-height: 0; }
+        .progress-bar-container { margin-bottom: 0; }
+
+        /* Area di gioco: avvolge la griglia con un margine interno fisso */
+        #game-area {
+            width: calc(var(--stage-w) + var(--area-padding) * 2 + 4px);   /* +4px = bordo */
+            margin-bottom: 8px;
+            min-height: 0;
+            max-height: none;
+            overflow: visible;
+            padding: var(--area-padding);
+            align-items: flex-start;
+        }
+
+        .frame { width: 100%; opacity: 1; }
+        .frame.fade-out { opacity: 0; transition: opacity 0.25s ease; }
+        .frame.fade-in  { opacity: 1; transition: opacity 0.35s ease; }
+
+        .main {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .box {
+            background: rgba(0, 0, 0, 0.18);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 10px;
+        }
+
+        /* Modello (a sinistra) + griglia (a destra); sotto i 640 px il modello va sopra */
+        .stage {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            gap: var(--stage-gap);
+            width: var(--stage-w);
+        }
+        .stage.stacked { flex-direction: column; align-items: center; }
+        .model-panel {
+            flex: 0 0 auto;
+            width: var(--model-w);
+            height: var(--model-h);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .model-box {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: var(--cell-bg);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+        }
+        .model-box img {
+            width: 100%;
+            height: 100%;
+            padding: 8px;
+            object-fit: contain;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        /* Griglia 4 x 4 */
+        .shape-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            width: var(--grid-size);
+            margin: 0 auto;
+        }
+        .shape-cell {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            overflow: hidden;
+            background: var(--cell-bg);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, background 0.3s ease;
+        }
+        .shape-cell:hover:not(.correct):not(.error):not(:disabled) {
+            /*
+            border-color: var(--cell-hover-border);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);*/
+              border-color: var(--grid-btn-hovered-border-color);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+            background: var(--grid-btn-hovered);
+            z-index: 5;
+        }
+        .shape-cell img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        .shape-cell.correct {
+            background: var(--grid-btn-selected);
+            border-color: var(--grid-btn-selected-border-color);
+            cursor: default;
+        }
+        .shape-cell.error {
+            animation: buttonErrorShake 0.45s ease;
+            background: var(--cell-error-bg);
+            border-color: var(--wrong);
+        }
+        .shape-cell:disabled { cursor: default; }
+        .shape-cell.dimmed {
+            opacity: 0.35;
+            filter: grayscale(0.7);
+            transition: opacity 0.4s ease, filter 0.4s ease;
+        }
+        .shape-cell.help-correct {
+            background: var(--grid-btn-help);
+            border-color: var(--grid-btn-help-border-color);
+        }
+
+        /* Riepilogo finale */
+        #summary-screen { max-width: 800px; }
+        #summary-screen .summary-table { font-size: 0.95rem; }
+        #summary-screen .summary-totals { flex-wrap: wrap; gap: 8px 16px; }
+
+        @media (max-width: 700px) {
+            .cool-btn { font-size: 1.1rem; padding: 10px 20px; }
+            :root { --area-padding: 16px; }
+            .shape-grid { gap: 6px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Discriminazione di forma</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Trovate: <strong id="found-value">0 / 0</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Tieni premuto per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (contenuto disegnato da frame()) -->
+    <div id="game-area"></div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Mosse</th>
+                    <th>Errori</th>
+                    <th>Tempo</th>
+                    <th>Aiuti</th>
+                    <th>%</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DATA_URL = 'discriminazione-di-forma-colori.json';
+    const CELLS = 16;                        // 4 x 4
+    const DEFAULT_ROUNDS = 5;                // round da giocare se il JSON non dice altro
+    const DEFAULT_TARGETS = [3, 5];          // figure da trovare per round: [minimo, massimo]
+    const MIN_IMAGES = 4;                    // forme diverse necessarie per giocare
+    const COLORS = ['white', 'green', 'pink', 'purple'];   // chiavi dei file di ogni immagine
+    const ORIENTATIONS = 16;                 // orientamenti possibili (indici interi 0..15)
+    const STEP = 360 / ORIENTATIONS;         // 22,5° (serve solo per disegnare)
+    const SCALE_MIN = 0.5;                   // dimensione casuale di ogni figura: da 0.5 ...
+    const SCALE_MAX = 1;                     // ... a 1
+    const FIT = 0.70;                        // 1 = la dimensione massima che resta nella casella a qualsiasi angolo
+    const DEFAULT_BANNER = 'Segna tutte le figure con la stessa forma del modello, anche se cambiano colore, dimensione o orientamento.';
+    const MODEL_RATIO = 0.45;                // larghezza del modello rispetto alla griglia
+    const MODEL_STACK_H = 110;               // altezza del modello quando sta sopra la griglia (px)
+    const STAGE_GAP = 16;                    // spazio tra modello e griglia (px)
+    const SIDE_BY_SIDE_MIN = 640;            // sotto questa larghezza il modello va sopra la griglia
+    const GRID_MAX = 560;          // lato massimo della griglia (px)
+    const GRID_MIN = 200;          // lato minimo (px)
+    const WRONG_DELAY = 600;       // ms in cui la casella sbagliata resta rossa
+
+    const SCORING = {
+        helpPenalty: 10,      // punti % persi per ogni aiuto
+        mistakePenalty: 10    // punti % persi per ogni errore
+    };
+
+    const BUTTON_MODES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+
+    // --- Stato ---
+    let rounds = [];           // {target, count}: target = indice della forma, count = quante da trovare
+    let images = [];           // forme: {name, files: [percorso per ogni colore di COLORS]}
+    let bannerText = DEFAULT_BANNER;
+    let roundIndex = 0;
+    let results = [];
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let revealCount = 0;
+    let mistakes = 0;
+    let moves = 0;
+    let targetImage = 0;       // forma da trovare: indice intero nell'elenco images
+    let totalTargets = 0;      // quante figure giuste ci sono nel round
+    let remaining = 0;         // quante ne restano da trovare
+    let isGameLoading = true;
+    let roundActive = false;
+    let helpOn = false;        // true mentre l'aiuto mostra le figure giuste
+    let buttonMode = 'help';   // 'help' | 'next' | 'done'
+    let isTransitioning = false;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const movesValueEl = document.getElementById('moves-value');
+    const roundValueEl = document.getElementById('round-value');
+    const foundValueEl = document.getElementById('found-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // Elementi creati da buildFrame() / renderRound()
+    let frameEl, slotEl;
+    let cells = [];            // {img, btn, locked}: img = indice intero della forma mostrata nella casella
+
+    function banner(txt) {
+        if (instructionBanner) instructionBanner.textContent = txt;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Pulsante in alto: help / next / done ---
+    function setButtonState(mode) {
+        buttonMode = mode;
+        const { icon, text } = BUTTON_MODES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...Object.values(BUTTON_MODES).map(m => m.icon));
+            btnIcon.classList.add(icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = text;
+    }
+
+    function onActionClick() {
+        if (isGameLoading || isTransitioning) return;
+
+        if (buttonMode === 'next') {
+            isTransitioning = true;
+            transitionTo(() => loadRound(roundIndex + 1)).then(() => {
+                isTransitioning = false;
+            });
+        } else if (buttonMode === 'done') {
+            showSummaryScreen();
+        }
+    }
+
+    // --- Costruzione interfaccia ---
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+
+    function frame({ main }) {
+        gameArea.replaceChildren();
+        const f = el('div', 'frame');
+        const m = el('div', 'main');
+        main.forEach(node => m.appendChild(node));
+        f.appendChild(m);
+        gameArea.appendChild(f);
+        return f;
+    }
+
+    function buildFrame() {
+        slotEl = el('div', 'main-slot');
+        slotEl.style.display = 'contents';
+        frameEl = frame({ main: [slotEl] });
+    }
+
+    // Dissolvenza: 250 ms fuori, cambio contenuto, 350 ms dentro
+    function transitionTo(fn) {
+        return new Promise(resolve => {
+            frameEl.classList.remove('fade-in');
+            frameEl.classList.add('fade-out');
+            setTimeout(() => {
+                fn();
+                frameEl.classList.remove('fade-out');
+                frameEl.classList.add('fade-in');
+                setTimeout(resolve, 350);
+            }, 250);
+        });
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio: 100% meno la penalità per errori e aiuti ---
+    function computePercent(wrongTries, helps) {
+        const value = 100 - wrongTries * SCORING.mistakePenalty - helps * SCORING.helpPenalty;
+        return Math.min(100, Math.max(0, Math.round(value)));
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, opts = {}) {
+        const td = document.createElement('td');
+        if (opts.bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+        return td;
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        summaryTbody.replaceChildren();
+        results.forEach((r, i) => {
+            const row = document.createElement('tr');
+            addCell(row, String(i + 1));
+            addCell(row, String(r.moves));
+
+            const mistakesCell = addCell(row, String(r.mistakes));
+            mistakesCell.style.fontWeight = '700';
+            mistakesCell.style.color = r.mistakes ? 'var(--wrong)' : 'var(--accent-3)';
+
+            addCell(row, `${r.seconds}s`);
+            addCell(row, String(r.helps));
+            addCell(row, `${r.percent}%`, { bold: true });
+            summaryTbody.appendChild(row);
+        });
+
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        const average = results.length
+            ? Math.min(100, Math.max(0, Math.round(sum('percent') / results.length)))
+            : 0;
+        summaryTotals.innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+            <div>Errori Totali: <strong>${sum('mistakes')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('helps')}</strong></div>
+            <div>Media: <strong>${average}%</strong></div>
+        `;
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (movesValueEl) movesValueEl.textContent = moves;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+        if (foundValueEl) foundValueEl.textContent = `${totalTargets - remaining} / ${totalTargets}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    // Adatta modello e griglia allo schermo: tutta la pagina deve entrare senza scroll
+    function fitGrid() {
+        if (!gameArea || gameArea.style.display === 'none') return;
+        const cs = getComputedStyle(gameArea);
+        const chromeX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) +
+            parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+        const chromeY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) +
+            parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+
+        // Altezza di tutto il resto della pagina (titolo, contatori, banner, pulsante, progresso, margini)
+        const other = document.body.offsetHeight - gameArea.offsetHeight;
+        const bs = getComputedStyle(document.body);
+        const availH = window.innerHeight - other - chromeY - 1;
+        const availW = document.documentElement.clientWidth -
+            parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight) - chromeX;
+
+        const clampSide = v => Math.floor(Math.max(GRID_MIN, Math.min(GRID_MAX, v)));
+        const sideBySide = availW >= SIDE_BY_SIDE_MIN;
+        let grid, modelW, modelH, stageW;
+        if (sideBySide) {
+            grid = clampSide(Math.min(availH, (availW - STAGE_GAP) / (1 + MODEL_RATIO)));
+            modelW = Math.round(grid * MODEL_RATIO);
+            modelH = grid;
+            stageW = grid + STAGE_GAP + modelW;
+        } else {
+            grid = clampSide(Math.min(availW, availH - MODEL_STACK_H - STAGE_GAP));
+            modelW = grid;
+            modelH = MODEL_STACK_H;
+            stageW = grid;
+        }
+
+        const root = document.documentElement.style;
+        root.setProperty('--grid-size', grid + 'px');
+        root.setProperty('--model-w', modelW + 'px');
+        root.setProperty('--model-h', modelH + 'px');
+        root.setProperty('--stage-w', stageW + 'px');
+        root.setProperty('--stage-gap', STAGE_GAP + 'px');
+
+        const stage = slotEl && slotEl.querySelector('.stage');
+        if (stage) stage.classList.toggle('stacked', !sideBySide);
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        banner(message);
+    }
+
+    // --- Griglia ---
+    // Forma, colore e orientamento sono indici interi (orientamento 0..15 = ori * 22,5°).
+    // L'angolo e la dimensione servono solo per disegnare: il controllo confronta
+    // sempre e solo l'indice intero della forma, mai angoli, colori o percorsi.
+    const randInt = n => Math.floor(Math.random() * n);
+    const randScale = () => Math.round((SCALE_MIN + Math.random() * (SCALE_MAX - SCALE_MIN)) * 100) / 100;
+
+    function makeImg(imgIndex, colorIndex, ori, scale) {
+        const img = el('img');
+        img.src = images[imgIndex].files[colorIndex];
+        img.alt = '';
+        img.draggable = false;
+        img.style.transform = `rotate(${ori * STEP}deg) scale(${scale * FIT})`;
+        return img;
+    }
+
+    // Una figura a caso: colore, orientamento e dimensione casuali
+    function randomLook(imgIndex) {
+        return { img: imgIndex, color: randInt(COLORS.length), ori: randInt(ORIENTATIONS), scale: randScale() };
+    }
+
+    function renderRound(round) {
+        slotEl.replaceChildren();
+
+        targetImage = round.target;
+        totalTargets = round.count;
+        remaining = round.count;
+
+        // Modello: la forma da trovare, con colore e orientamento a caso (dimensione massima)
+        const modelBox = el('div', 'model-box');
+        modelBox.appendChild(makeImg(targetImage, randInt(COLORS.length), randInt(ORIENTATIONS), 1));
+        const model = el('div', 'model-panel');
+        model.appendChild(modelBox);
+
+        // Caselle giuste: la forma del modello, ognuna con colore/orientamento/dimensione propri
+        const specs = [];
+        for (let i = 0; i < totalTargets; i++) specs.push(randomLook(targetImage));
+
+        // Altre caselle: le altre forme a rotazione (così compaiono tutte prima di ripetersi)
+        const others = shuffle(images.map((_, i) => i).filter(i => i !== targetImage));
+        for (let i = 0; specs.length < CELLS; i++) specs.push(randomLook(others[i % others.length]));
+        shuffle(specs);
+
+        const grid = el('div', 'shape-grid');
+        cells = specs.map((spec, pos) => {
+            const cell = { img: spec.img, btn: null, locked: false };
+
+            const btn = el('button', 'shape-cell');
+            btn.type = 'button';
+            // Nessun indice né nome negli attributi: non rivela la risposta
+            btn.setAttribute('aria-label', `Figura ${pos + 1}`);
+            btn.appendChild(makeImg(spec.img, spec.color, spec.ori, spec.scale));
+            btn.addEventListener('click', () => onCellClick(cell));
+
+            cell.btn = btn;
+            grid.appendChild(btn);
+            return cell;
+        });
+
+        const stage = el('div', 'stage');
+        stage.append(model, grid);
+        slotEl.appendChild(stage);
+    }
+
+    // Click: stessa forma del modello (qualunque colore, dimensione, rotazione) = trovata;
+    // il round finisce quando le hai trovate tutte. Altrimenti: errore.
+    function onCellClick(cell) {
+        if (!roundActive || isGameLoading || helpOn || cell.locked) return;
+        if (cell.btn.classList.contains('error')) return;
+
+        moves++;
+
+        if (cell.img === targetImage) {
+            cell.locked = true;
+            cell.btn.disabled = true;
+            cell.btn.classList.add('correct');
+            remaining--;
+            updateCounters();
+            if (remaining === 0) finishRound();
+        } else {
+            mistakes++;
+            cell.btn.classList.add('error');
+            updateCounters();
+            setTimeout(() => cell.btn.classList.remove('error'), WRONG_DELAY);
+        }
+    }
+
+    function finishRound() {
+        roundActive = false;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+
+        // Fine round: le figure sbagliate si attenuano e non sono più cliccabili
+        cells.forEach(c => {
+            c.btn.disabled = true;
+            if (c.img !== targetImage) c.btn.classList.add('dimmed');
+        });
+
+        results.push({
+            moves,
+            mistakes,
+            seconds: elapsedSeconds,
+            helps: revealCount,
+            percent: computePercent(mistakes, revealCount)
+        });
+        setOverallProgress(roundIndex + 1);
+
+        // Il pulsante in alto diventa "Prossimo round" (o "Fatto" all'ultimo round)
+        const isLastRound = roundIndex >= rounds.length - 1;
+        revealBtn.disabled = false;
+        setButtonState(isLastRound ? 'done' : 'next');
+    }
+
+    // Aiuto: evidenzia le figure giuste non ancora trovate
+    function peek(on) {
+        cells.forEach(c => {
+            if (c.img === targetImage && !c.locked) c.btn.classList.toggle('help-correct', on);
+        });
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        revealCount = 0;
+        mistakes = 0;
+        moves = 0;
+        helpOn = false;
+        revealBtn.disabled = false;
+        renderRound(round);
+        setButtonState('help');
+        banner(bannerText);
+        fitGrid();   // il banner può andare su più righe: ricalcola lo spazio
+
+        updateCounters();
+        setOverallProgress(roundIndex);
+        startElapsedTimer();
+        roundActive = true;
+    }
+
+    // Precarica le immagini, così le caselle non compaiono una alla volta
+    function preloadImages(paths) {
+        return Promise.all(paths.map(src => new Promise(resolve => {
+            const img = new Image();
+            img.onload = img.onerror = () => resolve();
+            img.src = src;
+        })));
+    }
+
+    // targetCount: un numero fisso, oppure [minimo, massimo]
+    function parseTargetRange(value) {
+        let min, max;
+        if (Number.isInteger(value)) {
+            min = max = value;
+        } else if (Array.isArray(value) && value.length === 2 && value.every(Number.isInteger)) {
+            [min, max] = value;
+        }
+        if (!(min >= 1 && max >= min && max <= CELLS - 1)) {
+            if (value !== undefined) {
+                console.warn(`"targetCount" non valido: uso ${DEFAULT_TARGETS[0]}-${DEFAULT_TARGETS[1]}.`, value);
+            }
+            [min, max] = DEFAULT_TARGETS;
+        }
+        return { min, max };
+    }
+
+    async function initGame() {
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+
+            const response = await fetch(DATA_URL);
+            if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
+            const data = await response.json();
+
+            // Ogni immagine: {name, white, green, pink, purple}. Se manca un colore, viene scartata.
+            const raw = Array.isArray(data.images) ? data.images : [];
+            const seen = new Set();
+            images = [];
+            raw.forEach(item => {
+                const files = item && COLORS.map(c => (typeof item[c] === 'string' ? item[c].trim() : ''));
+                if (!files || files.some(f => f === '')) {
+                    console.warn(`Immagine scartata: servono i file per ${COLORS.join(', ')}.`, item);
+                    return;
+                }
+                // Due forme con lo stesso file renderebbero ambigua la risposta
+                if (seen.has(files[0])) {
+                    console.warn('Immagine scartata perché duplicata:', files[0]);
+                    return;
+                }
+                seen.add(files[0]);
+                images.push({ name: typeof item.name === 'string' ? item.name : files[0], files });
+            });
+
+            if (images.length < MIN_IMAGES) {
+                showLoadError(`Servono almeno ${MIN_IMAGES} forme valide (trovate: ${images.length}).`);
+                return;
+            }
+
+            // Un round per ogni forma da trovare; ogni forma è bersaglio una volta sola
+            const wanted = Number.isInteger(data.rounds) && data.rounds > 0 ? data.rounds : DEFAULT_ROUNDS;
+            const count = Math.min(wanted, images.length);
+            if (wanted > count) {
+                console.warn(`Richiesti ${wanted} round, ma le forme sono ${images.length}: ne giocherò ${count}.`);
+            }
+            const range = parseTargetRange(data.targetCount);
+            rounds = shuffle(images.map((_, i) => i)).slice(0, count).map(target => ({
+                target,
+                count: range.min + randInt(range.max - range.min + 1)
+            }));
+
+            if (typeof data.instruction === 'string' && data.instruction.trim() !== '') {
+                bannerText = data.instruction.trim();
+            }
+
+            await preloadImages(images.flatMap(i => i.files));
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+
+            buildFrame();
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${DATA_URL}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto: le figure giuste si evidenziano, al rilascio tornano normali) ---
+    function hideHelp() {
+        if (!helpOn) return;
+        helpOn = false;
+        peek(false);
+    }
+
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (buttonMode !== 'help' || !roundActive || isGameLoading || helpOn) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            revealCount++;
+            updateCounters();
+            helpOn = true;
+            peek(true);
+        };
+
+        const endHelpUi = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            hideHelp();
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            endHelpUi(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', onActionClick);
+    }
+
+    window.addEventListener('resize', fitGrid);
+
+    initGame();
+});
+</script>
+
+</body>
+</html>

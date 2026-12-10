@@ -7,7 +7,6 @@
 
     <!-- 1. Includi qui il file esterno condiviso -->
     <script src="../../js/checkmark.js"></script>
-    <!-- ATTENZIONE: verifica il nome del file (celebrazion.js o celebrazione.js?) -->
     <script src="../../js/celebrazion.js"></script>
      <!-- SOUNDS -->
     <script src="../../js/sound.js"></script>
@@ -371,7 +370,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
 
-        const DATA_URL = 'set-1.json';
+        const DEFAULT_JSON = 'set-1.json';
         const SHUFFLE_ROUNDS = true;
 
         // Punteggio per round: ogni click su una cella è una mossa;
@@ -955,12 +954,6 @@
                 const response = await fetch(jsonFile);
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json();
-
-                /*
-                const response = await fetch(DATA_URL);
-                if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
-                const data = await response.json();
-                */
 
                 isGameReady = false;
                 const allCategories = Array.isArray(data.categories) ? data.categories : [];

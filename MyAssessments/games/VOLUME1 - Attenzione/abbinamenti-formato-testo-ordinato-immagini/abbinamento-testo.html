@@ -5,9 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rispondi all'indovinello</title>
 
-    <!-- File esterni condivisi (verifica il nome: "celebrazion.js" potrebbe essere un refuso di "celebrazione.js") -->
+    <!-- File esterni condivisi -->
     <script src="../../js/checkmark.js"></script>
-    <!-- ATTENZIONE: verifica il nome del file (celebrazion.js o celebrazione.js?) -->
     <script src="../../js/celebrazion.js"></script>
      <!-- SOUNDS -->
     <script src="../../js/sound.js"></script>
@@ -199,7 +198,7 @@
             transform: none;
         }
 
-        /* ---------- CELLE DI DESTRA (DESTINAZIONE 128x128) ---------- */
+        /* ---------- CELLE DI DESTRA (DESTINAZIONE 120x120) ---------- */
         .drop-cell {
             font-family: inherit;
             display: flex;
@@ -266,12 +265,12 @@
         }
 
         .cell-target-img {
-            width: 128px;
-            height: 128px;
-            min-width: 128px;
-            min-height: 128px;
-            max-width: 128px;
-            max-height: 128px;
+            width: 120px;
+            height: 120px;
+            min-width: 120px;
+            min-height: 120px;
+            max-width: 120px;
+            max-height: 120px;
             object-fit: contain;
             border-radius: 6px;
             border: 2px solid var(--border);
@@ -284,19 +283,6 @@
             color: #333;
             flex-grow: 1;
             word-break: break-word;
-        }
-
-        .drop-cell img {
-            width: 80px;
-            height: 80px;
-            object-fit: contain;
-            flex-shrink: 0;
-        }
-
-        .drop-cell .cell-label {
-            flex: 1;
-            margin-left: 16px;
-            text-align: left;
         }
 
         /* ---------- STATI D'ERRORE ED EFFETTI ---------- */
@@ -408,7 +394,7 @@
     document.addEventListener('DOMContentLoaded', () => {
 
         // File JSON di default; si può cambiare con ?json=nome-file.json (solo file relativi .json)
-        const DEFAULT_DATA_URL = '';
+        const DEFAULT_DATA_URL = 'animali-set-1.json';
         const SHUFFLE_ROUNDS = true;
 
         // Punteggio per round
@@ -637,16 +623,19 @@
 
             setOverallProgress(roundIndex + 1);
 
-            if (isLastRound && typeof Confetti !== 'undefined') {
-                try {
-                    safePlay('wow');
-                    await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
-                    await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
-                    await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
-                } catch (err) {
-                    console.warn('Confetti error:', err);
+            if (isLastRound) {
+                safePlay('wow');
+                 if (typeof Confetti !== 'undefined'){
+                    try {
+                        await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60, spread: 60, count: 90 });
+                        await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                        await Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
+                    } catch (err) {
+                        console.warn('Confetti error:', err);
+                    }
                 }
             }
+
         }
 
         /* =========================================================
@@ -733,7 +722,7 @@
             const rightHeaders = Array.isArray(category.headers) ? category.headers : [];
             let leftHeaders = Array.isArray(category.leftHeaders) ? category.leftHeaders : [];
             if (leftHeaders.length === 0 && rightHeaders.length > 0) {
-                leftHeaders = ['Gruppo 1', 'Gruppo 2'];
+                leftHeaders = ['', ''];
             }
             const showHeaders = rightHeaders.length > 0 || leftHeaders.length > 0;
 
@@ -1026,9 +1015,9 @@
             const requested = params.get('json');
             if (!requested) return DEFAULT_DATA_URL;
 
-            const isSafe = /^[\w\-./]+\.json$/.test(requested)
-                && !requested.startsWith('/')
-                && !requested.includes('..');
+           const isSafe = /^[\w\-./]+\.json$/i.test(requested)
+                          && !requested.startsWith('/')
+                          && !requested.includes('..');
             if (!isSafe) {
                 console.warn('Parametro "json" non valido, uso il file di default:', requested);
                 return DEFAULT_DATA_URL;
