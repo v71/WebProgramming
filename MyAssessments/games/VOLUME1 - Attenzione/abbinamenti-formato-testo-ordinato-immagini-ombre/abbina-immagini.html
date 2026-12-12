@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Abbina le immagini</title>
 
-    <!-- 1. Includi qui il file esterno condiviso -->
+    <!-- File esterni condivisi -->
     <script src="../../js/checkmark.js"></script>
     <script src="../../js/celebrazion.js"></script>
     <!-- SOUNDS -->
@@ -13,11 +13,12 @@
 
     <!-- Main CSS File -->
     <link href="../stylesheet.css" rel="stylesheet">
-
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 
     <style>
-
+        /* =========================================
+           PULSANTE AIUTO / AZIONE
+           ========================================= */
         .cool-btn {
             display: inline-flex;
             align-items: center;
@@ -39,7 +40,7 @@
             text-decoration: none;
         }
 
-        /* Il tasto Help si tiene premuto: evita menu contestuale, selezione e zoom al tocco lungo */
+        /* Il tasto si tiene premuto: evita menu contestuale, selezione e zoom al tocco lungo */
         #reveal-btn {
             touch-action: manipulation;
             user-select: none;
@@ -47,13 +48,12 @@
             -webkit-touch-callout: none;
         }
 
-        /* Icona del pulsante Help: niente contorno ereditato, tratto più sottile */
-
+        /* Icona: bianca con contorno nero sottile */
         #reveal-btn .fa {
             font-size: 25px;
             line-height: 1;
             color: #ffffff;
-            --w: 1px; /* spessore del bordo */
+            --w: 1px;
             text-shadow:
                 calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
                 0 calc(var(--w) * -1) 0 #000,
@@ -67,7 +67,7 @@
             filter: none !important;
         }
 
-        /* L'icona resta ferma quando il pulsante è in hover, in focus o premuto */
+        /* L'icona resta ferma in hover, focus e pressione */
         #reveal-btn .fa,
         #reveal-btn:hover .fa,
         #reveal-btn:focus .fa,
@@ -79,11 +79,9 @@
             animation: none !important;
             transition: none !important;
         }
-
     </style>
 
     <style>
-
         /* =========================================
            CONTENITORE PRINCIPALE E LAYOUT
            ========================================= */
@@ -94,7 +92,9 @@
             align-items: flex-start;
             justify-content: center;
             gap: 20px;
-            padding-bottom: 20px;
+            box-sizing: border-box;
+            padding: 10px 16px 16px 16px !important;
+            margin: 0 !important;
             overflow-y: visible;
         }
 
@@ -103,7 +103,7 @@
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 6px !important;
         }
 
         /* ---------- GRIGLIE E COLONNE ---------- */
@@ -114,6 +114,11 @@
             grid-template-columns: repeat(2, 1fr);
             gap: 15px;
             width: 100%;
+        }
+
+        .col-heads {
+            margin: 0 !important;
+            padding: 0 !important;
         }
 
         .source-grid {
@@ -127,8 +132,36 @@
             min-width: 0;
         }
 
-        /* ---------- BOTTONI DI SINISTRA (SORGENTE, CON IMMAGINE) ---------- */
+        /* ---------- INTESTAZIONI DI COLONNA ---------- */
+        .col-head,
+        #game-area h2 {
+            margin: 0 !important;
+            padding: 0 8px !important;
+            min-height: 0 !important;
+            height: auto !important;
+            line-height: 1 !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--accent);
+            box-sizing: border-box;
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
 
+        /* Le colonne di sinistra sono mescolate, quindi le loro intestazioni non hanno significato:
+           restano invisibili (con un NBSP dentro) solo per mantenere l'allineamento verticale. */
+        #left-side-container .col-heads {
+            visibility: hidden;
+        }
+
+        /* ---------- BOTTONI DI SINISTRA (SORGENTE, CON IMMAGINE) ---------- */
         .list-btn {
             font-family: inherit;
             border: 2px solid var(--border);
@@ -156,11 +189,17 @@
             user-select: none;
         }
 
-        .list-btn:hover:not(:disabled):not(.placed) {
-            border-color: var(--grid-btn-hovered-border-color);
-            background: var(--grid-btn-hovered);
-            color: var(--grid-btn-hovered-text);
-            transform: translateY(-2px);
+        /* Hover solo su dispositivi con puntatore reale (evita l'hover "appiccicoso" su touch) */
+        @media (hover: hover) {
+            .list-btn:hover:not(:disabled):not(.placed) {
+                border-color: var(--grid-btn-hovered-border-color);
+                background: var(--grid-btn-hovered);
+                color: var(--grid-btn-hovered-text);
+                transform: translateY(-2px);
+            }
+            .drop-cell:hover:not(:disabled):not(.filled):not(.empty-slot):not(.help-preview) {
+                border-color: var(--grid-btn-hovered-border-color);
+            }
         }
 
         .list-btn.is-selected {
@@ -173,32 +212,6 @@
             opacity: 0.35;
             cursor: default;
             transform: none;
-        }
-
-        /* ---------- INTESTAZIONI DI COLONNA ---------- */
-        .col-head {
-            margin: 0;
-            padding: 6px 12px;
-            min-height: 52px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: var(--accent);
-            box-sizing: border-box;
-            text-shadow:
-                -1px -1px 0 #000,
-                 1px -1px 0 #000,
-                -1px  1px 0 #000,
-                 1px  1px 0 #000;
-        }
-
-        /* FIX 3: le colonne di sinistra sono mescolate, quindi le intestazioni a sinistra
-           non hanno significato. Restano invisibili solo per mantenere l'allineamento verticale. */
-        #left-side-container .col-heads {
-            visibility: hidden;
         }
 
         /* ---------- CELLE DI DESTRA (DESTINAZIONE 128x128) ---------- */
@@ -223,8 +236,9 @@
             transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
         }
 
-        .drop-cell:hover:not(:disabled):not(.filled) {
-            border-color: var(--grid-btn-hovered-border-color);
+        .drop-cell:focus-visible {
+            outline: 3px solid #ffffff;
+            outline-offset: 2px;
         }
 
         .drop-cell.filled,
@@ -235,7 +249,7 @@
             cursor: default;
         }
 
-        /* Quando la cella è correttamente riempita */
+        /* Cella correttamente riempita (resta così anche se disabilitata a fine round) */
         .drop-cell.filled {
             background: var(--grid-btn-selected) !important;
             color: var(--grid-btn-selected-color) !important;
@@ -246,7 +260,7 @@
             cursor: default !important;
         }
 
-        /* Posizione della griglia senza elemento in questo round: occupa lo spazio ma non si vede né si clicca */
+        /* Posizione senza elemento in questo round: occupa lo spazio ma non si vede né si clicca */
         .drop-cell.empty-slot {
             visibility: hidden;
             pointer-events: none;
@@ -262,7 +276,7 @@
             min-width: 0;
         }
 
-        /* immagine di destinazione e immagine abbinata condividono la stessa regola: stessa dimensione */
+        /* Immagine di destinazione e immagine abbinata condividono la stessa regola: stessa dimensione */
         .cell-target-img,
         .cell-label-placeholder {
             flex: 1 1 0;
@@ -317,6 +331,14 @@
             cursor: default;
         }
 
+        /* Messaggi di errore / stato (es. JSON non caricato) */
+        #game-message {
+            display: none;
+            text-align: center;
+            font-size: 1.3rem;
+            padding: 24px 12px;
+        }
+
         /* Responsiveness per schermi piccoli */
         @media (max-width: 700px) {
             #game-area {
@@ -324,36 +346,6 @@
                 align-items: stretch;
             }
         }
-
-    </style>
-
-    <style>
-
-        #game-area {
-            box-sizing: border-box;
-            padding: 10px 16px 16px 16px !important;
-            margin: 0 !important;
-            align-items: flex-start;
-        }
-
-        .split-side {
-            gap: 6px !important;
-        }
-
-        .col-heads {
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-
-        .col-head,
-        #game-area h2 {
-            margin: 0 !important;
-            padding: 0 8px !important;
-            min-height: 0 !important;
-            height: auto !important;
-            line-height: 1 !important;
-        }
-
     </style>
 </head>
 
@@ -361,6 +353,9 @@
 
     <!-- TITLE -->
     <h1 id="game-title">Abbina le immagini</h1>
+
+    <!-- MESSAGGI DI STATO / ERRORE -->
+    <div id="game-message" role="alert"></div>
 
     <!-- COUNTERS -->
     <div id="game-stats">
@@ -372,9 +367,7 @@
     </div>
 
     <!-- INFORMATION / INSTRUCTION BOX -->
-    <div id="instruction-banner">
-        Caricamento...
-    </div>
+    <div id="instruction-banner">Caricamento...</div>
 
     <div class="controls" id="action-controls">
         <button id="reveal-btn" class="cool-btn">
@@ -384,11 +377,11 @@
     </div>
 
     <div id="game-area">
-        <!-- Contenitore di Sinistra (Sorgente: 2 colonne di pulsanti con immagine) -->
+        <!-- Sinistra (sorgente: 2 colonne di pulsanti con immagine) -->
         <div class="split-side" id="left-side-container">
             <div class="col-heads">
-                <h2 class="col-head" id="col-left-1-title">Colonna 1</h2>
-                <h2 class="col-head" id="col-left-2-title">Colonna 2</h2>
+                <h2 class="col-head" id="col-left-1-title">&nbsp;</h2>
+                <h2 class="col-head" id="col-left-2-title">&nbsp;</h2>
             </div>
             <div class="source-grid" id="left-source-grid">
                 <div class="source-col" id="source-col-1"></div>
@@ -396,7 +389,7 @@
             </div>
         </div>
 
-        <!-- Contenitore di Destra (Destinazione: griglia di celle) -->
+        <!-- Destra (destinazione: griglia di celle) -->
         <div class="split-side" id="right-side-container">
             <div class="col-heads">
                 <h2 class="col-head" id="col-right-1-title">Colonna 1</h2>
@@ -422,14 +415,12 @@
                     <th>Tempo</th>
                     <th>Mosse</th>
                     <th>Aiuti</th>
-                    <th>Metric</th>
+                    <th>Punteggio</th>
                 </tr>
             </thead>
-            <tbody id="summary-tbody">
-            </tbody>
+            <tbody id="summary-tbody"></tbody>
         </table>
-        <div class="summary-totals" id="summary-totals">
-        </div>
+        <div class="summary-totals" id="summary-totals"></div>
     </div>
 
 <script>
@@ -442,7 +433,6 @@
         // Dopo un cambio round il tasto aiuto resta bloccato per un attimo,
         // così un doppio tap su "Prossimo round" non consuma un aiuto nel round successivo
         const HELP_LOCK_MS = 500;
-
 
         // Punteggio per round: ogni click su una cella è una mossa;
         // le mosse sbagliate = mosse totali - elementi da piazzare
@@ -457,12 +447,12 @@
         let currentCategory = null;
         let isGameReady = false;
         let isGameCompleted = false;
-        let isCelebrating = false;        // FIX 4: true mentre i coriandoli sono in corso
-        let selectedItem = null;          // Pulsante selezionato a sinistra
+        let isCelebrating = false;          // true mentre i coriandoli sono in corso
+        let selectedItem = null;            // Pulsante selezionato a sinistra
         let currentRoundItems = [];
         let isHoldingHelp = false;
-        let currentButtonMode = 'help';   // 'help' | 'next' | 'done'
-        let helpPreviewElements = [];     // Celle riempite temporaneamente dall'aiuto
+        let currentButtonMode = 'help';     // 'help' | 'next' | 'done'
+        let helpPreviewElements = [];       // Celle riempite temporaneamente dall'aiuto
         let pressStartedInHelpMode = false; // la pressione sul tasto è iniziata come "aiuto"?
         let helpLockedUntil = 0;
 
@@ -480,6 +470,7 @@
         ========================================================= */
         const gameTitle = document.getElementById('game-title');
         const gameArea = document.getElementById('game-area');
+        const gameMessage = document.getElementById('game-message');
         const actionControls = document.getElementById('action-controls');
         const instructionBanner = document.getElementById('instruction-banner');
         const roundValueEl = document.getElementById('round-value');
@@ -506,11 +497,14 @@
         const revealBtn = document.getElementById('reveal-btn');
         const btnIcon = document.getElementById('btn-icon');
 
-        // Elementi nascosti durante il riepilogo
+        // Elementi che compongono la schermata di gioco (nascosti durante il riepilogo)
         const gameElements = [
             gameArea, gameStats, instructionBanner, progressBar,
             progressBarTitle, gameTitle, actionControls
         ];
+
+        // NBSP: mantiene l'altezza di riga delle intestazioni di sinistra (invisibili) per l'allineamento
+        const NBSP = '\u00A0';
 
         /* =========================================================
         UTILITY E VALIDAZIONE
@@ -522,6 +516,18 @@
                 [arr[i], arr[j]] = [arr[j], arr[i]];
             }
             return arr;
+        }
+
+        // Mostra un messaggio all'utente: nasconde il gioco (il titolo resta) e usa l'elemento dedicato
+        function showMessage(text) {
+            gameElements.forEach(el => {
+                if (el && el !== gameTitle) el.style.display = 'none';
+            });
+            if (summaryScreen) summaryScreen.style.display = 'none';
+            if (gameMessage) {
+                gameMessage.textContent = text;
+                gameMessage.style.display = 'block';
+            }
         }
 
         // Un round è valido se ogni elemento ha le due immagini, la colonna (1 o 2) e la posizione (intero >= 1),
@@ -677,11 +683,11 @@
             setOverallProgress(roundIndex + 1);
 
             if (isLastRound) {
-                // FIX 2: il suono "wow" parte anche se celebrazion.js non è stato caricato
+                // Il suono "wow" parte anche se celebrazion.js non è stato caricato
                 safePlay('wow');
 
                 if (typeof Confetti !== 'undefined') {
-                    // FIX 4: il tasto "Fatto" non fa nulla finché i coriandoli non finiscono,
+                    // Il tasto "Fatto" non fa nulla finché i coriandoli non finiscono,
                     // e i tre lanci partono insieme invece che uno dopo l'altro
                     isCelebrating = true;
                     const roundAtStart = roundIndex;
@@ -802,10 +808,15 @@
             // Barra di progresso: round già completati
             setOverallProgress(roundIndex);
 
-            if (instructionBanner) instructionBanner.textContent = category.instruction || '';
+            // Il banner si nasconde se il round non ha istruzioni
+            const instructionText = (category.instruction || '').trim();
+            if (instructionBanner) {
+                instructionBanner.textContent = instructionText;
+                instructionBanner.style.display = instructionText ? '' : 'none';
+            }
 
-            // Intestazioni: se mancano o sono vuote nel JSON, non vengono mostrate (e rimostrate nei round che le hanno)
-            // FIX 3: le intestazioni di sinistra non vengono più riempite (la colonna di sinistra è mescolata)
+            // Intestazioni: mostrate solo se il round ne ha almeno due.
+            // Quelle di sinistra restano invisibili (NBSP) perché la colonna di sinistra è mescolata.
             const rightHeaders = Array.isArray(category.headers) ? category.headers : [];
             const showHeaders = rightHeaders.length >= 2;
 
@@ -814,8 +825,8 @@
             if (showHeaders) {
                 colRight1Title.textContent = rightHeaders[0];
                 colRight2Title.textContent = rightHeaders[1];
-                colLeft1Title.textContent = '';
-                colLeft2Title.textContent = '';
+                colLeft1Title.textContent = NBSP;
+                colLeft2Title.textContent = NBSP;
             }
 
             sourceCol1.innerHTML = '';
@@ -855,21 +866,15 @@
                 button.addEventListener('click', () => selectItem(itemObj));
 
                 // Distribuzione alternata tra le due colonne di sinistra
-                if (index % 2 === 0) {
-                    sourceCol1.appendChild(button);
-                } else {
-                    sourceCol2.appendChild(button);
-                }
+                (index % 2 === 0 ? sourceCol1 : sourceCol2).appendChild(button);
             });
 
             // ---- Destra: griglia con tante righe quante servono a questo round ----
             const rows = Math.max(...category.items.map(it => it.position));
 
             for (let i = 0; i < rows * 2; i++) {
-                const colIndex = i % 2;
-                const rowIndex = Math.floor(i / 2);
-                const cellCol = colIndex + 1;
-                const cellPos = rowIndex + 1;
+                const cellCol = (i % 2) + 1;
+                const cellPos = Math.floor(i / 2) + 1;
 
                 const cell = document.createElement('button');
                 cell.type = 'button';
@@ -894,10 +899,10 @@
                 const contentWrapper = document.createElement('div');
                 contentWrapper.className = 'cell-content-wrapper';
 
-                // Immagine di destinazione (image_dest)
+                // Immagine di destinazione (image_dest): alt neutro, per non ripetere il nome dell'elemento
                 const img = document.createElement('img');
                 img.src = targetItem.image_dest;
-                img.alt = targetItem.label || 'Target';
+                img.alt = 'Immagine di destinazione';
                 img.className = 'cell-target-img';
 
                 // Spazio per l'immagine abbinata (vuoto finché non è corretta)
@@ -989,7 +994,7 @@
                 pressStartedInHelpMode = false;
                 return;
             }
-            // FIX 4: nessun avanzamento mentre i coriandoli sono in corso
+            // Nessun avanzamento mentre i coriandoli sono in corso
             if (isCelebrating) return;
 
             if (currentButtonMode === 'next') {
@@ -1025,6 +1030,7 @@
         function showFinalSummary() {
             setGameVisible(false);
             isGameCompleted = true;
+            isGameReady = false;
             stopElapsedTimer();
 
             if (progressBarFill) progressBarFill.style.width = '100%';
@@ -1068,7 +1074,7 @@
         ========================================================= */
         if (revealBtn) {
             revealBtn.addEventListener('pointerdown', e => {
-                // FIX 1: solo il tasto principale del mouse (o tocco/penna) attiva l'aiuto
+                // Solo il tasto principale del mouse (o tocco/penna) attiva l'aiuto
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
                 markPressStart();
                 startHelpReveal();
@@ -1104,9 +1110,10 @@
             const requested = params.get('json');
             if (!requested) return DEFAULT_JSON;
 
-            const isSafe = /^[\w\-./]+\.json$/.test(requested)
+            const isSafe = /^[\w\-./]+\.json$/i.test(requested)
                 && !requested.startsWith('/')
-                && !requested.includes('..');
+                && !requested.includes('..')
+                && !requested.includes('//');
             if (!isSafe) {
                 console.warn('Parametro "json" non valido, uso il file di default:', requested);
                 return DEFAULT_JSON;
@@ -1127,18 +1134,18 @@
 
                 categories = allCategories.filter(isValidRound);
 
+                if (gameTitle && data.title) {
+                    gameTitle.textContent = data.title;
+                    document.title = data.title;
+                }
+
                 if (categories.length === 0) {
-                    if (instructionBanner) instructionBanner.textContent = 'Nessuna categoria valida trovata nel JSON.';
+                    showMessage('Nessuna categoria valida trovata nel JSON.');
                     document.body.classList.add('loaded');
                     return;
                 }
 
                 if (SHUFFLE_ROUNDS) categories = shuffleArray(categories);
-
-                if (gameTitle && data.title) {
-                    gameTitle.textContent = data.title;
-                    document.title = data.title;
-                }
 
                 roundIndex = 0;
                 results = [];
@@ -1147,7 +1154,7 @@
 
             } catch (err) {
                 console.error('Errore nel caricamento del file JSON:', err);
-                if (instructionBanner) instructionBanner.textContent = 'Errore nel caricamento del gioco.';
+                showMessage('Errore nel caricamento del gioco. (Se hai aperto il file direttamente dal disco, usa un server locale.)');
                 document.body.classList.add('loaded');
             }
         }
@@ -1159,3 +1166,4 @@
 
 </body>
 </html>
+</document_content>
