@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sequenza visiva continua</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        :root {
+            --cell-bg: #fdf6e3;
+            --cell-error-bg: #fecaca;
+            --shape-fill: 62%;           /* parte della carta occupata dalla forma */
+            /* Misure impostate da fitGrid() in base allo schermo */
+            --cols: 9;
+            --card-w: 100px;
+            --card-gap: 10px;
+        }
+
+        /* Icona dei pulsanti Aiuto e Ho finito: contorno sottile, ferma in hover/focus/active */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa,
+        #finish-btn .fa,
+        #finish-btn:hover .fa,
+        #finish-btn:focus .fa,
+        #finish-btn:active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+
+        /*#reveal-btn:disabled { opacity: 0.5; }*/
+        #reveal-btn:disabled, #finish-btn:disabled { opacity: 0.5; }
+        
+        #reveal-btn, #finish-btn { font-size: 1.5rem; padding: 8px 24px; }
+
+        /* Layout compatto: tutta l'interfaccia entra in una sola schermata
+           (il body resta centrato in verticale come da stylesheet.css) */
+        body { padding: 10px 12px; }
+        #game-stats { margin: 0 0 8px; padding: 6px 16px; font-size: 0.95rem; }
+        .controls { margin-bottom: 8px; min-height: 0; }
+        .progress-bar-container { margin-bottom: 0; }
+
+        #game-area { min-height: 0; margin-bottom: 8px; padding: 20px; }
+
+        .frame { width: 100%; opacity: 1; }
+        .frame.fade-out { opacity: 0; transition: opacity 0.25s ease; }
+        .frame.fade-in  { opacity: 1; transition: opacity 0.35s ease; }
+
+        .main {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+
+        /* Sequenza di carte numerate */
+        .seq-grid {
+            display: grid;
+            grid-template-columns: repeat(var(--cols), var(--card-w));
+            gap: var(--card-gap);
+            justify-content: center;
+        }
+        .shape-cell {
+            position: relative;
+            width: var(--card-w);
+            aspect-ratio: 1 / 1.3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 0 18% 0;
+            overflow: hidden;
+            background: var(--cell-bg);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, background 0.3s ease;
+        }
+        .shape-cell img {
+            width: var(--shape-fill);
+            height: var(--shape-fill);
+            object-fit: contain;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        .cell-num {
+            position: absolute;
+            bottom: 6px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #6b5b7b;
+            pointer-events: none;
+        }
+        .shape-cell:hover:not(.correct):not(.error):not(:disabled) {
+            border-color: var(--grid-btn-hovered-border-color);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+            background: var(--grid-btn-hovered);
+            z-index: 5;
+        }
+        .shape-cell:hover:not(.correct):not(.error):not(:disabled) .cell-num { color: #fff; }
+        .shape-cell.correct {
+            background: var(--grid-btn-selected);
+            border-color: var(--grid-btn-selected-border-color);
+            cursor: default;
+        }
+        .shape-cell.correct .cell-num { color: #fff; }
+        .shape-cell.error {
+            animation: buttonErrorShake 0.45s ease;
+            background: var(--cell-error-bg);
+            border-color: var(--wrong);
+        }
+        .shape-cell:disabled { cursor: default; }
+        .shape-cell.dimmed {
+            opacity: 0.35;
+            filter: grayscale(0.7);
+            transition: opacity 0.4s ease, filter 0.4s ease;
+        }
+        .shape-cell.help-correct {
+            background: var(--grid-btn-help);
+            border-color: var(--grid-btn-help-border-color);
+        }
+
+        /* Riepilogo finale */
+        #summary-screen { max-width: 800px; }
+        #summary-screen .summary-table { font-size: 0.95rem; }
+        #summary-screen .summary-totals { flex-wrap: wrap; gap: 8px 16px; }
+
+        @media (max-width: 700px) {
+            #reveal-btn, #finish-btn { font-size: 1.1rem; padding: 10px 20px; }
+            #game-area { padding: 12px; }
+            :root { --card-gap: 6px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Sequenza visiva continua</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Tieni premuto per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (contenuto disegnato da frame()) -->
+    <div id="game-area"></div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Trovate</th>
+                    <th>Errori</th>
+                    <th>Omesse</th>
+                    <th>Tempo</th>
+                    <th>Aiuti</th>
+                    <th>%</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DATA_URL = 'sequenza-visiva-continua.json';
+    const CARD_MAX = 100;          // larghezza massima di una carta (px)
+    const CARD_MIN = 48;           // larghezza minima (px)
+    const CARD_RATIO = 1.3;        // altezza / larghezza della carta
+    const FINISH_H = 70;           // spazio riservato al pulsante "Ho finito" (px)
+    const WRONG_DELAY = 600;       // ms in cui la carta sbagliata resta rossa
+
+    const SCORING = {
+        helpPenalty: 10       // punti % persi per ogni aiuto
+    };
+
+    const BUTTON_MODES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+
+    // --- Stato ---
+    let shapes = {};           // id forma -> file immagine
+    let rounds = [];           // {seq: [id...], targets: Set di indici}
+    let bannerText = '';
+    let roundIndex = 0;
+    let results = [];
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let revealCount = 0;
+    let hits = 0;
+    let errors = 0;
+    let moves = 0;
+    let isGameLoading = true;
+    let roundActive = false;
+    let helpOn = false;
+    let buttonMode = 'help';   // 'help' | 'next' | 'done'
+    let isTransitioning = false;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const movesValueEl = document.getElementById('moves-value');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // Elementi creati da buildFrame() / renderRound()
+    let frameEl, slotEl;
+    let cells = [];            // {i, target, done, btn}
+
+    function banner(txt) {
+        if (instructionBanner) instructionBanner.textContent = txt;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Pulsante in alto: help / next / done ---
+    function setButtonState(mode) {
+        buttonMode = mode;
+        const { icon, text } = BUTTON_MODES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...Object.values(BUTTON_MODES).map(m => m.icon));
+            btnIcon.classList.add(icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = text;
+    }
+
+    function onActionClick() {
+        if (isGameLoading || isTransitioning) return;
+
+        if (buttonMode === 'next') {
+            isTransitioning = true;
+            transitionTo(() => loadRound(roundIndex + 1)).then(() => {
+                isTransitioning = false;
+            });
+        } else if (buttonMode === 'done') {
+            showSummaryScreen();
+        }
+    }
+
+    // --- Costruzione interfaccia ---
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function frame({ main }) {
+        gameArea.replaceChildren();
+        const f = el('div', 'frame');
+        const m = el('div', 'main');
+        main.forEach(node => m.appendChild(node));
+        f.appendChild(m);
+        gameArea.appendChild(f);
+        return f;
+    }
+
+    function buildFrame() {
+        slotEl = el('div', 'main-slot');
+        slotEl.style.display = 'contents';
+        frameEl = frame({ main: [slotEl] });
+    }
+
+    // Dissolvenza: 250 ms fuori, cambio contenuto, 350 ms dentro
+    function transitionTo(fn) {
+        return new Promise(resolve => {
+            frameEl.classList.remove('fade-in');
+            frameEl.classList.add('fade-out');
+            setTimeout(() => {
+                fn();
+                frameEl.classList.remove('fade-out');
+                frameEl.classList.add('fade-in');
+                setTimeout(resolve, 350);
+            }, 250);
+        });
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio: (trovate - errori) / bersagli, meno la penalità per gli aiuti ---
+    function computePercent(hitCount, falseAlarms, targets, helps) {
+        const base = targets > 0 ? (100 * (hitCount - falseAlarms)) / targets : 0;
+        const value = base - helps * SCORING.helpPenalty;
+        return Math.min(100, Math.max(0, Math.round(value)));
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, opts = {}) {
+        const td = document.createElement('td');
+        if (opts.bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+        return td;
+    }
+
+    function addCountCell(row, count) {
+        const td = addCell(row, String(count));
+        td.style.fontWeight = '700';
+        td.style.color = count ? 'var(--wrong)' : 'var(--accent-3)';
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        summaryTbody.replaceChildren();
+        results.forEach((r, i) => {
+            const row = document.createElement('tr');
+            addCell(row, String(i + 1));
+            addCell(row, `${r.hits}/${r.targets}`);
+            addCountCell(row, r.errors);
+            addCountCell(row, r.omissions);
+            addCell(row, `${r.seconds}s`);
+            addCell(row, String(r.helps));
+            addCell(row, `${r.percent}%`, { bold: true });
+            summaryTbody.appendChild(row);
+        });
+
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        const average = results.length
+            ? Math.min(100, Math.max(0, Math.round(sum('percent') / results.length)))
+            : 0;
+        summaryTotals.innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Trovate: <strong>${sum('hits')}/${sum('targets')}</strong></div>
+            <div>Errori Totali: <strong>${sum('errors')}</strong></div>
+            <div>Omesse Totali: <strong>${sum('omissions')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('helps')}</strong></div>
+            <div>Media: <strong>${average}%</strong></div>
+        `;
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (movesValueEl) movesValueEl.textContent = moves;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    // Sceglie colonne e dimensione delle carte in modo che tutto entri nello schermo senza scroll
+    function fitGrid() {
+        if (!gameArea || gameArea.style.display === 'none' || cells.length === 0) return;
+        const cs = getComputedStyle(gameArea);
+        const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+        const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) +
+            parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+
+        // Altezza del resto della pagina: elementi visibili + margini + padding del body
+        const bs = getComputedStyle(document.body);
+        let other = parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom);
+        [...document.body.children].forEach(c => {
+            if (c.offsetParent === null) return;   // nascosti (script, riepilogo)
+            const m = getComputedStyle(c);
+            other += parseFloat(m.marginTop) + parseFloat(m.marginBottom);
+            if (c !== gameArea) other += c.offsetHeight;
+        });
+
+        const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-gap')) || 10;
+        const availH = window.innerHeight - other - padY - FINISH_H;
+        const availW = gameArea.clientWidth - padX;
+
+        const n = cells.length;
+        let best = null;
+        for (let cols = 1; cols <= n; cols++) {
+            const rows = Math.ceil(n / cols);
+            const byW = (availW - gap * (cols - 1)) / cols;
+            const byH = (availH - gap * (rows - 1)) / rows / CARD_RATIO;
+            const w = Math.min(byW, byH, CARD_MAX);
+            if (!best || w >= best.w) best = { cols, w };
+        }
+
+        const root = document.documentElement.style;
+        root.setProperty('--cols', best.cols);
+        root.setProperty('--card-w', Math.floor(Math.max(CARD_MIN, best.w)) + 'px');
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        banner(message);
+    }
+
+    // --- Round ---
+    function renderRound(round) {
+        slotEl.replaceChildren();
+
+        const grid = el('div', 'seq-grid');
+        cells = round.seq.map((id, i) => {
+            const cell = { i, target: round.targets.has(i), done: false, btn: null };
+
+            const btn = el('button', 'shape-cell');
+            btn.type = 'button';
+            // Nessuna informazione sulla risposta negli attributi
+            btn.setAttribute('aria-label', `Carta ${i + 1}`);
+            const img = el('img');
+            img.src = shapes[id];
+            img.alt = '';
+            img.draggable = false;
+            btn.append(img, el('span', 'cell-num', String(i + 1)));
+            btn.addEventListener('click', () => onCellClick(cell));
+
+            cell.btn = btn;
+            grid.appendChild(btn);
+            return cell;
+        });
+
+        const finishBtn = el('button', 'cool-btn');
+        finishBtn.id = 'finish-btn';
+        finishBtn.type = 'button';
+        finishBtn.append(el('i', 'fa fa-check'), el('span', 'btn-text', 'Ho finito'));
+        finishBtn.addEventListener('click', finishRound);
+
+        slotEl.append(grid, finishBtn);
+    }
+
+    // Click: se la carta è un bersaglio diventa verde, altrimenti conta come errore (una volta per carta)
+    function onCellClick(cell) {
+        if (!roundActive || isGameLoading || helpOn || cell.done) return;
+
+        cell.done = true;
+        moves++;
+
+        if (cell.target) {
+            hits++;
+            cell.btn.classList.add('correct');
+        } else {
+            errors++;
+            cell.btn.classList.add('error');
+            setTimeout(() => cell.btn.classList.remove('error'), WRONG_DELAY);
+        }
+        updateCounters();
+    }
+
+    function finishRound() {
+        if (!roundActive || isGameLoading || helpOn) return;
+        roundActive = false;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+
+        const targets = rounds[roundIndex].targets.size;
+        const omissions = targets - hits;
+
+        // Fine round: le carte non trovate si attenuano e nulla è più cliccabile
+        cells.forEach(c => {
+            c.btn.disabled = true;
+            if (!c.btn.classList.contains('correct')) c.btn.classList.add('dimmed');
+        });
+        /*
+        const finishBtn = document.getElementById('finish-btn');
+        if (finishBtn) finishBtn.remove();
+        */
+
+        const finishBtn = document.getElementById('finish-btn');
+        if (finishBtn) finishBtn.disabled = true;
+
+        results.push({
+            hits,
+            targets,
+            errors,
+            omissions,
+            moves,
+            seconds: elapsedSeconds,
+            helps: revealCount,
+            percent: computePercent(hits, errors, targets, revealCount)
+        });
+        setOverallProgress(roundIndex + 1);
+        banner(`Round concluso: ${hits} trovate su ${targets}, ${errors} ${errors === 1 ? 'errore' : 'errori'}.`);
+
+        // Il pulsante in alto diventa "Prossimo round" (o "Fatto" all'ultimo round)
+        const isLastRound = roundIndex >= rounds.length - 1;
+        revealBtn.disabled = false;
+        setButtonState(isLastRound ? 'done' : 'next');
+    }
+
+    // Aiuto: evidenzia i bersagli ancora da trovare
+    function peek(on) {
+        cells.forEach(c => {
+            if (c.target && !c.btn.classList.contains('correct')) c.btn.classList.toggle('help-correct', on);
+        });
+    }
+
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        revealCount = 0;
+        hits = 0;
+        errors = 0;
+        moves = 0;
+        helpOn = false;
+        revealBtn.disabled = false;
+        renderRound(round);
+        setButtonState('help');
+        banner(bannerText);
+        updateCounters();
+        fitGrid();
+
+        setOverallProgress(roundIndex);
+        startElapsedTimer();
+        roundActive = true;
+    }
+
+    // Precarica le immagini, così le carte non compaiono una alla volta
+    function preloadImages(paths) {
+        return Promise.all(paths.map(src => new Promise(resolve => {
+            const img = new Image();
+            img.onload = img.onerror = () => resolve();
+            img.src = src;
+        })));
+    }
+
+    async function initGame() {
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+
+            const response = await fetch(DATA_URL);
+            if (!response.ok) throw new Error(`HTTP Error! Status: ${response.status}`);
+            const data = await response.json();
+
+            // Forme: {id: file}
+            shapes = {};
+            Object.entries(data.shapes && typeof data.shapes === 'object' ? data.shapes : {}).forEach(([id, file]) => {
+                if (typeof file === 'string' && file.trim() !== '') shapes[id] = file.trim();
+                else console.warn(`Forma "${id}" scartata: manca il file.`);
+            });
+
+            // Round: {sequence: [id...]}. I bersagli sono le posizioni uguali alla precedente
+            rounds = [];
+            (Array.isArray(data.rounds) ? data.rounds : []).forEach((item, n) => {
+                const seq = item && Array.isArray(item.sequence) ? item.sequence : [];
+                const unknown = seq.filter(id => !(id in shapes));
+                if (seq.length < 2 || unknown.length > 0) {
+                    console.warn(`Round ${n + 1} scartato: sequenza troppo corta o forme sconosciute (${unknown.join(', ')}).`);
+                    return;
+                }
+                const targets = new Set();
+                for (let i = 1; i < seq.length; i++) if (seq[i] === seq[i - 1]) targets.add(i);
+                if (targets.size === 0) {
+                    console.warn(`Round ${n + 1} scartato: nessuna forma ripetuta consecutivamente.`);
+                    return;
+                }
+                rounds.push({ seq, targets });
+            });
+
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido nel file del gioco.');
+                return;
+            }
+            shuffle(rounds);
+
+            if (typeof data.instruction === 'string' && data.instruction.trim() !== '') {
+                bannerText = data.instruction.trim();
+            } else {
+                bannerText = 'Percorri la sequenza e segna ogni volta che la stessa forma compare due volte consecutive.';
+            }
+
+            await preloadImages(Object.values(shapes));
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+
+            buildFrame();
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${DATA_URL}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto: i bersagli si evidenziano, al rilascio tornano normali) ---
+    function hideHelp() {
+        if (!helpOn) return;
+        helpOn = false;
+        peek(false);
+    }
+
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (buttonMode !== 'help' || !roundActive || isGameLoading || helpOn) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            revealCount++;
+            updateCounters();
+            helpOn = true;
+            peek(true);
+        };
+
+        const endHelpUi = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            hideHelp();
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            endHelpUi(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', onActionClick);
+    }
+
+    window.addEventListener('resize', fitGrid);
+
+    initGame();
+});
+</script>
+
+</body>
+</html>
