@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Incrocia gli indizi</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* ---------- Area di gioco: altezza fissa, contenuto centrato in sicurezza ---------- */
+        #game-area {
+            max-height: 450px;
+            overflow-y: auto;
+            align-items: flex-start;
+        }
+
+        .puzzle {
+            width: 100%;
+            margin: auto;               /* centra in verticale senza tagliare l'inizio se c'è scroll */
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .field-label {
+            margin: 0;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        /* ---------- Indizi ---------- */
+        .clues-panel {
+            padding: 10px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+        }
+
+        .clue {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 1.15rem;
+            font-weight: 600;
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        .clue-badge {
+            flex: 0 0 auto;
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 2px solid var(--border);
+            background: var(--accent);
+            font-size: 0.9rem;
+            font-weight: 800;
+        }
+
+        /* ---------- Luoghi e persone: stesso numero di colonne ---------- */
+        .places-row,
+        .people-row {
+            display: grid;
+            grid-template-columns: repeat(var(--cols, 3), 1fr);
+            gap: 14px;
+        }
+
+        .grid-button.place-btn {
+            min-height: 44px;
+            padding: 4px 10px;
+            font-size: 1.15rem;
+            font-weight: 600;
+            border-radius: 12px;
+        }
+
+        /* Luogo selezionato (in attesa di essere posato in uno spazio) */
+        .grid-button.place-btn.picked {
+            border-color: var(--accent);
+            background: var(--grid-btn-hovered);
+            box-shadow: 0 0 0 3px var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .person-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .person-name {
+            width: 100%;
+            padding: 8px 10px;
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: 700;
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        .arrow {
+            color: var(--accent);
+            font-size: 1.1rem;
+            line-height: 1;
+        }
+
+        .grid-button.slot-btn {
+            width: 100%;
+            min-height: 44px;
+            padding: 4px 10px;
+            font-size: 1.15rem;
+            font-weight: 600;
+            border-radius: 12px;
+        }
+
+        /* Spazio vuoto: tratteggiato, senza riempimento */
+        .grid-button.slot-btn.empty {
+            background: transparent;
+            border: 2px dashed var(--text-dim);
+        }
+
+        .grid-button.slot-btn.empty:hover {
+            border-color: var(--text);
+        }
+
+        /* Errore e aiuto sullo spazio vuoto (devono battere la regola .empty) */
+        .grid-button.slot-btn.error {
+            border: 2px solid var(--grid-btn-wrong-border-color);
+            background: var(--grid-btn-wrong);
+            color: var(--grid-btn-wrong-text);
+        }
+
+        .grid-button.slot-btn.help-correct {
+            border: 2px solid var(--grid-btn-help-border-color);
+            background: var(--grid-btn-help);
+            color: var(--grid-btn-help-text);
+        }
+
+        @media (max-width: 700px) {
+            .places-row, .people-row { gap: 8px; }
+            .clue { font-size: 0.95rem; gap: 10px; }
+            .clue-badge { width: 24px; height: 24px; font-size: 0.8rem; }
+            .grid-button.place-btn,
+            .grid-button.slot-btn { font-size: 0.85rem; padding: 4px 4px; }
+            .person-name { font-size: 0.95rem; padding: 6px 4px; }
+        }
+
+        /* ---------- Pulsante principale (come nel template) ---------- */
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        /* Icona del pulsante Help: contorno sottile, ferma in hover/focus/active */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Incrocia gli indizi</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Abbinati: <strong id="match-count">0</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (indizi, luoghi e persone sono generati da JS) -->
+    <div id="game-area">
+        <div class="puzzle">
+            <p class="field-label">Indizi</p>
+            <div class="clues-panel" id="clues-panel"></div>
+            <p class="field-label">Luoghi possibili</p>
+            <div class="places-row" id="places-row"></div>
+            <p class="field-label">Chi è andato dove</p>
+            <div class="people-row" id="people-row"></div>
+        </div>
+    </div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Tempo</th>
+                    <th>Mosse</th>
+                    <th>Aiuti</th>
+                    <th>Punti</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'set-1.json';
+    const DEFAULT_INSTRUCTION = 'Usa solo i tre indizi per scoprire quale persona è stata in quale luogo. Non fare supposizioni esterne.';
+    const MIN_PEOPLE = 2;
+    const MAX_PEOPLE = 6;
+
+    const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
+    const SHUFFLE_PLACES = true;   // false = luoghi nell'ordine della soluzione
+
+    // Parametri del punteggio
+    const SCORING = {
+        start: 100,
+        mistakePenalty: 5,       // per ogni errore
+        revealPenalty: 10,       // per ogni aiuto
+        secondsPerPoint: 2       // ogni N secondi = -1 punto
+    };
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let people = [];         // [{who, where, solved}]
+    let places = [];         // [{text, used}]
+    let slotBtns = [];
+    let placeBtns = [];
+    let selectedPlace = null;
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let solvedCount = 0;
+    let isGameCompleted = false;
+    let isGameLoading = true;
+    let moveCount = 0;
+    let revealCount = 0;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const cluesEl = document.getElementById('clues-panel');
+    const placesEl = document.getElementById('places-row');
+    const peopleEl = document.getElementById('people-row');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const movesValueEl = document.getElementById('moves-value');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const matchCountEl = document.getElementById('match-count');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // --- Suoni (non blocca il gioco se sound.js manca) ---
+    function playSound(name) {
+        if (typeof safePlay === 'function') safePlay(name);
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // --- Pulsante principale (aiuto / prossimo / fatto) ---
+    const BUTTON_STATES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Clicca qui per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const BUTTON_ICONS = Object.values(BUTTON_STATES).map(s => s.icon);
+
+    function setButtonState(mode) {
+        const state = BUTTON_STATES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...BUTTON_ICONS);
+            btnIcon.classList.add(state.icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = state.text;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio ---
+    function computeScore() {
+        const mistakes = Math.max(0, moveCount - people.length);
+        const raw = SCORING.start
+            - mistakes * SCORING.mistakePenalty
+            - revealCount * SCORING.revealPenalty
+            - Math.floor(elapsedSeconds / SCORING.secondsPerPoint);
+        return Math.max(0, raw);
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, bold = false) {
+        const td = document.createElement('td');
+        if (bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        if (summaryTbody) {
+            summaryTbody.innerHTML = '';
+            results.forEach(r => {
+                const row = document.createElement('tr');
+                addCell(row, r.title, true);
+                addCell(row, `${r.seconds}s`);
+                addCell(row, String(r.moves));
+                addCell(row, String(r.reveals));
+                addCell(row, String(r.score), true);
+                summaryTbody.appendChild(row);
+            });
+        }
+
+        if (summaryTotals) {
+            const sum = key => results.reduce((t, r) => t + r[key], 0);
+            summaryTotals.innerHTML = `
+                <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+                <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+                <div>Aiuti Totali: <strong>${sum('reveals')}</strong></div>
+                <div>Punti: <strong>${sum('score')}</strong></div>
+            `;
+        }
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (movesValueEl) movesValueEl.textContent = moveCount;
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (matchCountEl) matchCountEl.textContent = `${solvedCount} / ${people.length}`;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    // --- Disegno del round ---
+    function renderClues(clues) {
+        cluesEl.innerHTML = '';
+        clues.forEach((text, i) => {
+            const row = document.createElement('div');
+            row.className = 'clue';
+
+            const badge = document.createElement('span');
+            badge.className = 'clue-badge';
+            badge.textContent = String(i + 1);
+            badge.setAttribute('aria-hidden', 'true');
+
+            const txt = document.createElement('span');
+            txt.textContent = text;
+
+            row.append(badge, txt);
+            cluesEl.appendChild(row);
+        });
+    }
+
+    function renderPlaces() {
+        placesEl.innerHTML = '';
+        placeBtns = places.map((p, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'grid-button place-btn';
+            btn.textContent = p.text;
+            btn.setAttribute('aria-pressed', 'false');
+            btn.addEventListener('click', () => handlePlaceClick(i));
+            placesEl.appendChild(btn);
+            return btn;
+        });
+    }
+
+    function renderPeople() {
+        peopleEl.innerHTML = '';
+        slotBtns = people.map((p, i) => {
+            const col = document.createElement('div');
+            col.className = 'person-col';
+
+            const name = document.createElement('div');
+            name.className = 'person-name';
+            name.textContent = p.who;
+
+            const arrow = document.createElement('i');
+            arrow.className = 'fa fa-arrow-down arrow';
+            arrow.setAttribute('aria-hidden', 'true');
+
+            const slot = document.createElement('button');
+            slot.className = 'grid-button slot-btn empty';
+            slot.setAttribute('aria-label', `Luogo per ${p.who}`);
+            slot.addEventListener('click', () => handleSlotClick(i));
+
+            col.append(name, arrow, slot);
+            peopleEl.appendChild(col);
+            return slot;
+        });
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        if (instructionBanner) instructionBanner.textContent = message;
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        people = round.solution.map(s => ({ who: s.who, where: s.where, solved: false }));
+        places = round.solution.map(s => ({ text: s.where, used: false }));
+        if (SHUFFLE_PLACES) shuffle(places);
+
+        selectedPlace = null;
+        solvedCount = 0;
+        isGameCompleted = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        const cols = String(people.length);
+        placesEl.style.setProperty('--cols', cols);
+        peopleEl.style.setProperty('--cols', cols);
+
+        if (instructionBanner) instructionBanner.textContent = round.instruction;
+        renderClues(round.clues);
+        renderPlaces();
+        renderPeople();
+        updateCounters();
+        setOverallProgress(roundIndex);
+        setButtonState('help');
+        startElapsedTimer();
+    }
+
+    async function initGame() {
+        let jsonFile = DEFAULT_JSON;
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            if (isSafe) jsonFile = param;
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            const isText = s => typeof s === 'string' && s.trim() !== '';
+            const allUnique = arr => new Set(arr.map(s => s.trim())).size === arr.length;
+
+            const isValidRound = r =>
+                r &&
+                Array.isArray(r.clues) && r.clues.length > 0 && r.clues.every(isText) &&
+                Array.isArray(r.solution) &&
+                r.solution.length >= MIN_PEOPLE && r.solution.length <= MAX_PEOPLE &&
+                r.solution.every(s => s && isText(s.who) && isText(s.where)) &&
+                allUnique(r.solution.map(s => s.who)) &&
+                allUnique(r.solution.map(s => s.where));
+
+            rounds = data.rounds.filter(isValidRound).map(r => ({
+                clues: r.clues,
+                solution: r.solution,
+                instruction: isText(r.instruction)
+                    ? r.instruction
+                    : (isText(data.instruction) ? data.instruction : DEFAULT_INSTRUCTION)
+            }));
+
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${jsonFile}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto per vedere le risposte) ---
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (isGameCompleted || isGameLoading) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            playSound('help');
+
+            revealCount++;
+            updateCounters();
+            people.forEach((p, i) => {
+                if (p.solved) return;
+                slotBtns[i].textContent = p.where;
+                slotBtns[i].classList.add('help-correct');
+            });
+        };
+
+        const hideHelp = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            people.forEach((p, i) => {
+                if (p.solved || !slotBtns[i]) return;
+                slotBtns[i].textContent = '';
+                slotBtns[i].classList.remove('help-correct');
+            });
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            hideHelp(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', () => {
+            if (!isGameCompleted) return;
+            if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+            else showSummaryScreen();
+        });
+    }
+
+    // --- Tap su un luogo: lo seleziona (o deseleziona) ---
+    function handlePlaceClick(index) {
+        if (isGameCompleted || isGameLoading) return;
+        if (!places[index] || places[index].used) return;
+
+        const wasPicked = selectedPlace === index;
+        placeBtns.forEach(b => {
+            b.classList.remove('picked');
+            b.setAttribute('aria-pressed', 'false');
+        });
+        selectedPlace = wasPicked ? null : index;
+        if (selectedPlace !== null) {
+            placeBtns[index].classList.add('picked');
+            placeBtns[index].setAttribute('aria-pressed', 'true');
+        }
+    }
+
+    // --- Tap su uno spazio: prova a posare il luogo selezionato ---
+    async function handleSlotClick(index) {
+        if (isGameCompleted || isGameLoading) return;
+        const person = people[index];
+        if (!person || person.solved) return;
+        if (selectedPlace === null) return;   // nessun luogo scelto: nessuna mossa
+
+        const slot = slotBtns[index];
+        const place = places[selectedPlace];
+
+        moveCount++;
+        updateCounters();
+
+        // Abbinamento sbagliato: feedback immediato, il luogo resta selezionato
+        if (place.text !== person.where) {
+            playSound('error');
+            slot.classList.remove('error');
+            void slot.offsetWidth;
+            slot.classList.add('error');
+            setTimeout(() => slot.classList.remove('error'), 400);
+            return;
+        }
+
+        // Abbinamento corretto: lo spazio si blocca, il luogo è consumato
+        person.solved = true;
+        solvedCount++;
+        place.used = true;
+
+        const placeBtn = placeBtns[selectedPlace];
+        placeBtn.classList.remove('picked');
+        placeBtn.setAttribute('aria-pressed', 'false');
+        placeBtn.disabled = true;
+        selectedPlace = null;
+
+        slot.classList.remove('empty', 'help-correct');
+        slot.textContent = person.where;
+        slot.disabled = true;
+        slot.classList.add('selected');
+        updateCounters();
+
+        const justCompleted = solvedCount === people.length;
+        const isLastRound = roundIndex >= rounds.length - 1;
+
+        if (justCompleted) {
+            isGameCompleted = true;
+            stopElapsedTimer();
+            syncElapsed();   // tempo finale esatto
+
+            results.push({
+                title: `Round ${roundIndex + 1}`,
+                seconds: elapsedSeconds,
+                moves: moveCount,
+                reveals: revealCount,
+                score: computeScore()
+            });
+
+            setOverallProgress(roundIndex + 1);
+            setButtonState(isLastRound ? 'done' : 'next');
+        }
+
+        // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
+        let confettiPromise = null;
+        if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            confettiPromise = (async () => {
+                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+            })().catch(err => console.warn('Confetti animation failed:', err));
+        }
+
+        if (typeof Checkmark !== 'undefined') {
+            try {
+                playSound(justCompleted ? 'next_round' : 'correct');
+                await Checkmark.show({ element: slot, size: 48, rise: 70, duration: 1600 });
+            } catch (err) {
+                console.warn('Checkmark animation failed:', err);
+            }
+        }
+
+        if (confettiPromise) await confettiPromise;
+    }
+
+    initGame();
+});
+</script>
+
+</body>
+</html>

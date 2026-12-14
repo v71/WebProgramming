@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premesse e conclusioni</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* ---------- Area di gioco: altezza fissa, contenuto centrato in sicurezza ---------- */
+        #game-area {
+            max-height: 450px;
+            overflow-y: auto;
+            align-items: flex-start;
+        }
+
+        .puzzle {
+            width: 100%;
+            margin: auto;               /* centra in verticale senza tagliare l'inizio se c'è scroll */
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .field-label {
+            margin: 0;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        /* ---------- Premesse ---------- */
+        .premise-panel {
+            padding: 12px 18px;
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            font-size: 1.25rem;
+            font-weight: 600;
+            line-height: 1.3;
+            overflow-wrap: anywhere;
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        /* ---------- Conclusioni + spazio del segno ---------- */
+        .concl-head,
+        .concl-row {
+            display: grid;
+            grid-template-columns: 1fr 96px;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .concl-head .field-label:last-child {
+            text-align: center;
+        }
+
+        .concl-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .concl-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-height: 52px;
+            padding: 8px 16px;
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            font-size: 1.15rem;
+            font-weight: 600;
+            line-height: 1.25;
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        .concl-badge {
+            flex: 0 0 auto;
+            width: 32px;
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 2px solid var(--border);
+            background: var(--accent);
+            font-size: 1rem;
+            font-weight: 800;
+        }
+
+        .concl-text {
+            overflow-wrap: anywhere;
+        }
+
+        .grid-button.slot-btn {
+            width: 100%;
+            min-height: 52px;
+            padding: 4px 8px;
+            font-size: 1.6rem;
+            border-radius: 12px;
+        }
+
+        /* Spazio vuoto: tratteggiato, senza riempimento */
+        .grid-button.slot-btn.empty {
+            background: transparent;
+            border: 2px dashed var(--text-dim);
+        }
+
+        .grid-button.slot-btn.empty:hover {
+            border-color: var(--text);
+        }
+
+        /* Errore e aiuto sullo spazio vuoto (devono battere la regola .empty) */
+        .grid-button.slot-btn.error {
+            border: 2px solid var(--grid-btn-wrong-border-color);
+            background: var(--grid-btn-wrong);
+            color: var(--grid-btn-wrong-text);
+        }
+
+        .grid-button.slot-btn.help-correct {
+            border: 2px solid var(--grid-btn-help-border-color);
+            background: var(--grid-btn-help);
+            color: var(--grid-btn-help-text);
+        }
+
+        /* ---------- Legenda = tavolozza dei segni ---------- */
+        .sign-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin-top: 4px;
+        }
+
+        .grid-button.sign-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            min-height: 44px;
+            padding: 4px 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 12px;
+        }
+
+        .grid-button.sign-btn .fa {
+            font-size: 1.3rem;
+        }
+
+        /* Segno selezionato (in attesa di essere posato in uno spazio) */
+        .grid-button.sign-btn.picked {
+            border-color: var(--accent);
+            background: var(--grid-btn-hovered);
+            box-shadow: 0 0 0 3px var(--accent);
+            transform: translateY(-2px);
+        }
+
+        @media (max-width: 700px) {
+            .premise-panel { font-size: 1.05rem; padding: 10px 12px; }
+            .concl-head, .concl-row { grid-template-columns: 1fr 64px; gap: 8px; }
+            .concl-card { font-size: 0.95rem; gap: 10px; padding: 6px 10px; }
+            .concl-badge { width: 26px; height: 26px; font-size: 0.85rem; }
+            .grid-button.slot-btn { font-size: 1.3rem; }
+            .sign-row { gap: 8px; }
+            .grid-button.sign-btn { flex-direction: column; gap: 2px; font-size: 0.75rem; padding: 4px; }
+        }
+
+        /* ---------- Pulsante principale (come nel template) ---------- */
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        /* Icona del pulsante Help: contorno sottile, ferma in hover/focus/active */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Premesse e conclusioni</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Segni: <strong id="sign-count">0</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (premesse, conclusioni e legenda sono generate da JS) -->
+    <div id="game-area">
+        <div class="puzzle">
+            <p class="field-label">Premesse</p>
+            <div class="premise-panel" id="premise-text"></div>
+            <div class="concl-head">
+                <p class="field-label">Conclusioni</p>
+                <p class="field-label">Il tuo segno</p>
+            </div>
+            <div class="concl-list" id="concl-list"></div>
+            <div class="sign-row" id="sign-row"></div>
+        </div>
+    </div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Tempo</th>
+                    <th>Mosse</th>
+                    <th>Aiuti</th>
+                    <th>Punti</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'set-1.json';
+    const DEFAULT_INSTRUCTION = "Per ogni conclusione segna √ se segue dalle premesse, + se aggiunge un'informazione che le premesse non danno, X se le contraddice.";
+    const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+    const MIN_CONCLUSIONS = 2;
+    const MAX_CONCLUSIONS = LETTERS.length;
+
+    // Valori ammessi per "sign" nel JSON
+    const SIGNS = {
+        segue:       { icon: 'fa-check', label: 'segue dalle premesse' },
+        aggiunge:    { icon: 'fa-plus',  label: 'aggiunge un dato nuovo' },
+        contraddice: { icon: 'fa-times', label: 'le contraddice' }
+    };
+    const SIGN_KEYS = Object.keys(SIGNS);
+
+    const SHUFFLE_ROUNDS      = true;   // false = round nell'ordine del file
+    const SHUFFLE_CONCLUSIONS = true;   // false = conclusioni nell'ordine del file
+
+    // Parametri del punteggio
+    const SCORING = {
+        start: 100,
+        mistakePenalty: 5,       // per ogni errore
+        revealPenalty: 10,       // per ogni aiuto
+        secondsPerPoint: 2       // ogni N secondi = -1 punto
+    };
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let conclusions = [];    // [{text, sign, solved}]
+    let slotBtns = [];
+    let signBtns = {};       // key -> button
+    let selectedSign = null;
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let solvedCount = 0;
+    let isGameCompleted = false;
+    let isGameLoading = true;
+    let moveCount = 0;
+    let revealCount = 0;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const premiseEl = document.getElementById('premise-text');
+    const conclListEl = document.getElementById('concl-list');
+    const signRowEl = document.getElementById('sign-row');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const movesValueEl = document.getElementById('moves-value');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const signCountEl = document.getElementById('sign-count');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // --- Suoni (non blocca il gioco se sound.js manca) ---
+    function playSound(name) {
+        if (typeof safePlay === 'function') safePlay(name);
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // --- Pulsante principale (aiuto / prossimo / fatto) ---
+    const BUTTON_STATES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Clicca qui per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const BUTTON_ICONS = Object.values(BUTTON_STATES).map(s => s.icon);
+
+    function setButtonState(mode) {
+        const state = BUTTON_STATES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...BUTTON_ICONS);
+            btnIcon.classList.add(state.icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = state.text;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio ---
+    function computeScore() {
+        const mistakes = Math.max(0, moveCount - conclusions.length);
+        const raw = SCORING.start
+            - mistakes * SCORING.mistakePenalty
+            - revealCount * SCORING.revealPenalty
+            - Math.floor(elapsedSeconds / SCORING.secondsPerPoint);
+        return Math.max(0, raw);
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, bold = false) {
+        const td = document.createElement('td');
+        if (bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        if (summaryTbody) {
+            summaryTbody.innerHTML = '';
+            results.forEach(r => {
+                const row = document.createElement('tr');
+                addCell(row, r.title, true);
+                addCell(row, `${r.seconds}s`);
+                addCell(row, String(r.moves));
+                addCell(row, String(r.reveals));
+                addCell(row, String(r.score), true);
+                summaryTbody.appendChild(row);
+            });
+        }
+
+        if (summaryTotals) {
+            const sum = key => results.reduce((t, r) => t + r[key], 0);
+            summaryTotals.innerHTML = `
+                <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+                <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+                <div>Aiuti Totali: <strong>${sum('reveals')}</strong></div>
+                <div>Punti: <strong>${sum('score')}</strong></div>
+            `;
+        }
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (movesValueEl) movesValueEl.textContent = moveCount;
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (signCountEl) signCountEl.textContent = `${solvedCount} / ${conclusions.length}`;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    // --- Icona del segno dentro un pulsante/slot ---
+    function makeSignIcon(key) {
+        const i = document.createElement('i');
+        i.className = `fa ${SIGNS[key].icon}`;
+        i.setAttribute('aria-hidden', 'true');
+        return i;
+    }
+
+    // --- Legenda (si costruisce una volta sola) ---
+    function buildLegend() {
+        signRowEl.innerHTML = '';
+        signBtns = {};
+        SIGN_KEYS.forEach(key => {
+            const btn = document.createElement('button');
+            btn.className = 'grid-button sign-btn';
+            btn.setAttribute('aria-pressed', 'false');
+
+            const label = document.createElement('span');
+            label.textContent = SIGNS[key].label;
+
+            btn.append(makeSignIcon(key), label);
+            btn.addEventListener('click', () => handleSignClick(key));
+            signRowEl.appendChild(btn);
+            signBtns[key] = btn;
+        });
+    }
+
+    function clearSignSelection() {
+        selectedSign = null;
+        SIGN_KEYS.forEach(key => {
+            signBtns[key].classList.remove('picked');
+            signBtns[key].setAttribute('aria-pressed', 'false');
+        });
+    }
+
+    // --- Disegno del round ---
+    function renderConclusions() {
+        conclListEl.innerHTML = '';
+        slotBtns = conclusions.map((c, i) => {
+            const row = document.createElement('div');
+            row.className = 'concl-row';
+
+            const card = document.createElement('div');
+            card.className = 'concl-card';
+
+            const badge = document.createElement('span');
+            badge.className = 'concl-badge';
+            badge.textContent = LETTERS[i];
+            badge.setAttribute('aria-hidden', 'true');
+
+            const text = document.createElement('span');
+            text.className = 'concl-text';
+            text.textContent = c.text;
+
+            card.append(badge, text);
+
+            const slot = document.createElement('button');
+            slot.className = 'grid-button slot-btn empty';
+            slot.setAttribute('aria-label', `Segno per la conclusione ${LETTERS[i]}`);
+            slot.addEventListener('click', () => handleSlotClick(i));
+
+            row.append(card, slot);
+            conclListEl.appendChild(row);
+            return slot;
+        });
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        if (instructionBanner) instructionBanner.textContent = message;
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        conclusions = round.conclusions.map(c => ({ text: c.text, sign: c.sign, solved: false }));
+        if (SHUFFLE_CONCLUSIONS) shuffle(conclusions);
+
+        clearSignSelection();
+        solvedCount = 0;
+        isGameCompleted = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        if (instructionBanner) instructionBanner.textContent = round.instruction;
+        premiseEl.textContent = round.premise;
+        renderConclusions();
+        updateCounters();
+        setOverallProgress(roundIndex);
+        setButtonState('help');
+        startElapsedTimer();
+    }
+
+    async function initGame() {
+        let jsonFile = DEFAULT_JSON;
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+            buildLegend();
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            if (isSafe) jsonFile = param;
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            const isText = s => typeof s === 'string' && s.trim() !== '';
+
+            const isValidRound = r =>
+                r &&
+                isText(r.premise) &&
+                Array.isArray(r.conclusions) &&
+                r.conclusions.length >= MIN_CONCLUSIONS && r.conclusions.length <= MAX_CONCLUSIONS &&
+                r.conclusions.every(c => c && isText(c.text) && SIGN_KEYS.includes(c.sign));
+
+            rounds = data.rounds.filter(isValidRound).map(r => ({
+                premise: r.premise,
+                conclusions: r.conclusions,
+                instruction: isText(r.instruction)
+                    ? r.instruction
+                    : (isText(data.instruction) ? data.instruction : DEFAULT_INSTRUCTION)
+            }));
+
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${jsonFile}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto per vedere le risposte) ---
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (isGameCompleted || isGameLoading) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            playSound('help');
+
+            revealCount++;
+            updateCounters();
+            conclusions.forEach((c, i) => {
+                if (c.solved) return;
+                slotBtns[i].replaceChildren(makeSignIcon(c.sign));
+                slotBtns[i].classList.add('help-correct');
+            });
+        };
+
+        const hideHelp = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            conclusions.forEach((c, i) => {
+                if (c.solved || !slotBtns[i]) return;
+                slotBtns[i].replaceChildren();
+                slotBtns[i].classList.remove('help-correct');
+            });
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            hideHelp(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', () => {
+            if (!isGameCompleted) return;
+            if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+            else showSummaryScreen();
+        });
+    }
+
+    // --- Tap su un segno della legenda: lo seleziona (o deseleziona) ---
+    function handleSignClick(key) {
+        if (isGameCompleted || isGameLoading) return;
+
+        const wasPicked = selectedSign === key;
+        clearSignSelection();
+        if (!wasPicked) {
+            selectedSign = key;
+            signBtns[key].classList.add('picked');
+            signBtns[key].setAttribute('aria-pressed', 'true');
+        }
+    }
+
+    // --- Tap su uno spazio: prova a posare il segno selezionato ---
+    async function handleSlotClick(index) {
+        if (isGameCompleted || isGameLoading) return;
+        const concl = conclusions[index];
+        if (!concl || concl.solved) return;
+        if (selectedSign === null) return;   // nessun segno scelto: nessuna mossa
+
+        const slot = slotBtns[index];
+
+        moveCount++;
+        updateCounters();
+
+        // Segno sbagliato: feedback immediato, il segno resta selezionato
+        if (selectedSign !== concl.sign) {
+            playSound('error');
+            slot.classList.remove('error');
+            void slot.offsetWidth;
+            slot.classList.add('error');
+            setTimeout(() => slot.classList.remove('error'), 400);
+            return;
+        }
+
+        // Segno corretto: lo spazio si blocca, la selezione si azzera
+        concl.solved = true;
+        solvedCount++;
+        clearSignSelection();
+
+        slot.classList.remove('empty', 'help-correct');
+        slot.replaceChildren(makeSignIcon(concl.sign));
+        slot.setAttribute('aria-label', `Conclusione ${LETTERS[index]}: ${SIGNS[concl.sign].label}`);
+        slot.disabled = true;
+        slot.classList.add('selected');
+        updateCounters();
+
+        const justCompleted = solvedCount === conclusions.length;
+        const isLastRound = roundIndex >= rounds.length - 1;
+
+        if (justCompleted) {
+            isGameCompleted = true;
+            stopElapsedTimer();
+            syncElapsed();   // tempo finale esatto
+
+            results.push({
+                title: `Round ${roundIndex + 1}`,
+                seconds: elapsedSeconds,
+                moves: moveCount,
+                reveals: revealCount,
+                score: computeScore()
+            });
+
+            setOverallProgress(roundIndex + 1);
+            setButtonState(isLastRound ? 'done' : 'next');
+        }
+
+        // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
+        let confettiPromise = null;
+        if (justCompleted && isLastRound && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            confettiPromise = (async () => {
+                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+            })().catch(err => console.warn('Confetti animation failed:', err));
+        }
+
+        if (typeof Checkmark !== 'undefined') {
+            try {
+                playSound(justCompleted ? 'next_round' : 'correct');
+                await Checkmark.show({ element: slot, size: 48, rise: 70, duration: 1600 });
+            } catch (err) {
+                console.warn('Checkmark animation failed:', err);
+            }
+        }
+
+        if (confettiPromise) await confettiPromise;
+    }
+
+    initGame();
+});
+</script>
+
+</body>
+</html>
