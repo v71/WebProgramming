@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Figura modello e alternative</title>
+    <title>Griglia e alternative</title>
 
     <!-- Script condivisi -->
     <script src="../../js/checkmark.js"></script>
@@ -27,13 +27,14 @@
             margin: auto;               /* centra in verticale senza tagliare l'inizio se c'è scroll */
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            align-items: center;
+            gap: 8px;
         }
 
         .field-label {
             margin: 0;
             text-align: center;
-            font-size: 0.85rem;
+            font-size: 1.0rem;
             font-weight: 800;
             letter-spacing: 0.5px;
             text-transform: uppercase;
@@ -45,74 +46,81 @@
                  1px  1px 0 #000;
         }
 
-        /* ---------- Modello ---------- */
-        .model-panel {
+        /* ---------- Griglia modello ---------- */
+        .grid-panel {
             display: flex;
             justify-content: center;
-            padding: 14px 18px;
+            padding: 10px 14px;
             background: var(--summary-background);
             border: 2px solid var(--border);
             border-radius: 14px;
             color: var(--text);
         }
 
-        /* ---------- Figure (bitmap) + sistema di riferimento ---------- */
-        .fig-wrap {
-            position: relative;
-            display: block;
-        }
-        .model-panel .fig-wrap { width: 96px; height: 96px; }
-
-        .fig {
-            display: block;
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            pointer-events: none;
-            user-select: none;
-            -webkit-user-drag: none;
+        .pattern-grid {
+            display: grid;
+            grid-template-columns: repeat(var(--gcols, 3), auto);
+            border: 2px solid var(--text-dim);
         }
 
-        /* PNG trasparente sovrapposto: ruota insieme alla figura (mai specchiato) */
-        .ref {
-            position: absolute;
-            inset: 0;
+        .pattern-cell {
+            width: 64px;
+            height: 64px;
+            padding: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--text-dim);
+        }
+
+        .pattern-cell.q-cell {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+
+        .pattern-cell.q-cell.solved {
+            color: var(--text);
+            background: var(--grid-btn-selected);
+        }
+
+        /* ---------- Forme (solo contorno, nel colore del testo) ---------- */
+        .shape {
             width: 100%;
             height: 100%;
-            object-fit: contain;
-            pointer-events: none;
-            user-select: none;
-            -webkit-user-drag: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 6;
+            stroke-linejoin: round;
         }
 
         /* ---------- Alternative ---------- */
         .options-grid {
+            width: 100%;
+            max-width: 560px;
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-            gap: 14px;
+            grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+            gap: 12px;
         }
 
         .grid-button.option-btn {
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 130px;
-            padding: 14px 12px;
+            min-height: 76px;
+            padding: 8px;
         }
-        .grid-button.option-btn .fig-wrap { width: 72px; height: 72px; }
 
-        .note {
-            margin: 2px 0 0;
-            text-align: center;
-            font-size: 0.85rem;
-            color: var(--text-dim);
+        .option-btn .shape-wrap {
+            width: 46px;
+            height: 46px;
         }
 
         @media (max-width: 700px) {
-            .options-grid { gap: 10px; }
-            .model-panel .fig-wrap { width: 80px; height: 80px; }
-            .grid-button.option-btn { min-height: 110px; padding: 10px 8px; }
-            .grid-button.option-btn .fig-wrap { width: 60px; height: 60px; }
+            .pattern-cell { width: 52px; height: 52px; padding: 6px; }
+            .options-grid { gap: 8px; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+            .grid-button.option-btn { min-height: 64px; }
+            .option-btn .shape-wrap { width: 38px; height: 38px; }
         }
 
         /* ---------- Pulsante principale (come nel template) ---------- */
@@ -167,7 +175,7 @@
 <body>
 
     <!-- TITLE -->
-    <h1 id="game-title">Figura modello e alternative</h1>
+    <h1 id="game-title">Griglia e alternative</h1>
 
     <!-- COUNTERS -->
     <div id="game-stats" aria-live="polite">
@@ -189,11 +197,12 @@
         </button>
     </div>
 
-    <!-- GAME AREA (figura modello e alternative sono generate da JS) -->
+    <!-- GAME AREA (griglia e alternative sono generate da JS) -->
     <div id="game-area">
         <div class="quiz">
-            <p class="field-label">Figura modello</p>
-            <div class="model-panel" id="model-panel"></div>
+            <p class="field-label">Griglia</p>
+            <div class="grid-panel" id="grid-panel"></div>
+            <p class="field-label">Alternative</p>
             <div class="options-grid" id="options-grid"></div>
         </div>
     </div>
@@ -227,19 +236,27 @@
 
 document.addEventListener('DOMContentLoaded', () => {
     const DEFAULT_JSON = 'set-1.json';
-    const DEFAULT_INSTRUCTION = 'Osserva la figura modello e segna quale alternativa rappresenta la stessa figura solo ruotata, non specchiata.';
+    const DEFAULT_INSTRUCTION = 'Osserva la regola di distribuzione delle figure nella griglia e scegli la figura che completa la posizione con il punto interrogativo.';
     const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
     const MAX_WRONG = LETTERS.length - 1;
+    const MIN_DIM = 2;       // righe e colonne minime della griglia
+    const MAX_DIM = 3;       // righe e colonne massime della griglia
+    const HOLE = '?';        // nel JSON, la cella da completare
 
-    // Bitmap delle figure e sistema di riferimento: i percorsi sono nel JSON
-    // ("shapes" e "reference"), relativi a questa pagina.
-    // La figura di un round ("figure": modello e risposta corretta) deve essere ASIMMETRICA:
-    // senza assi di simmetria la sua immagine speculare non coincide mai con una rotazione.
-    // Le figure simmetriche (es. un cerchio) vanno bene solo come alternative "diverse".
-    // Immagini quadrate e con un po' di margine attorno, perché la rotazione avviene
-    // attorno al centro.
-    const REF_ON_MODEL   = true;   // sistema di riferimento sovrapposto alla figura modello
-    const REF_ON_OPTIONS = true;   // ... e anche alle alternative
+    // Forme disegnate in SVG (solo contorno). L'id è quello usato nel JSON.
+    const SHAPES = {
+        circle:    '<circle cx="50" cy="50" r="30"/>',
+        triangle:  '<polygon points="50,18 84,78 16,78"/>',
+        square:    '<rect x="22" y="22" width="56" height="56"/>',
+        rectangle: '<rect x="14" y="30" width="72" height="40"/>',
+        diamond:   '<polygon points="50,14 86,50 50,86 14,50"/>',
+        star:      '<polygon points="50,12 61,38 89,40 67,58 74,86 50,70 26,86 33,58 11,40 39,38"/>',
+        cross:     '<polygon points="38,16 62,16 62,38 84,38 84,62 62,62 62,84 38,84 38,62 16,62 16,38 38,38"/>',
+        hexagon:   '<polygon points="50,14 82,32 82,68 50,86 18,68 18,32"/>',
+        pentagon:  '<polygon points="50,14 86,40 72,82 28,82 14,40"/>'
+    };
+    const SHAPE_IDS = Object.keys(SHAPES);
+    const SVG_NS = 'http://www.w3.org/2000/svg';
 
     const SHUFFLE_ROUNDS  = true;   // false = round nell'ordine del file
     const SHUFFLE_OPTIONS = true;   // false = risposta corretta sempre per prima
@@ -256,10 +273,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let rounds = [];
     let roundIndex = 0;
     let results = [];
-    let options = [];        // [{figure, rotate, mirror, correct}]
-    let shapes = {};         // id figura -> file immagine
-    let referenceSrc = '';   // '' = nessun sistema di riferimento
+    let options = [];        // [{shape, correct}]
     let optionBtns = [];
+    let questionCell = null; // la cella "?" della griglia
     let startTime = 0;
     let elapsedSeconds = 0;
     let elapsedTimerInterval = null;
@@ -271,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Elementi ---
     const gameTitle = document.getElementById('game-title');
     const gameArea = document.getElementById('game-area');
-    const modelEl = document.getElementById('model-panel');
+    const gridEl = document.getElementById('grid-panel');
     const optionsEl = document.getElementById('options-grid');
     const actionControls = document.getElementById('action-controls');
     const revealBtn = document.getElementById('reveal-btn');
@@ -415,37 +431,37 @@ document.addEventListener('DOMContentLoaded', () => {
         if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
     }
 
-    // Una figura, ruotata e/o specchiata (l'id è già validato: esiste in shapes)
-    function makeFigure(figure, rotate, mirror, withRef) {
-        const wrap = document.createElement('span');
-        wrap.className = 'fig-wrap';
-        wrap.setAttribute('aria-hidden', 'true');
-
-        const img = document.createElement('img');
-        img.className = 'fig';
-        img.src = shapes[figure];
-        img.alt = '';
-        img.draggable = false;
-        // Prima lo specchio (orizzontale), poi la rotazione oraria attorno al centro
-        img.style.transform = `rotate(${rotate}deg)` + (mirror ? ' scaleX(-1)' : '');
-        wrap.appendChild(img);
-
-        // Il sistema di riferimento ruota con la figura, ma non viene mai specchiato:
-        // così una figura specchiata si riconosce rispetto agli assi
-        if (withRef && referenceSrc) {
-            const ref = document.createElement('img');
-            ref.className = 'ref';
-            ref.src = referenceSrc;
-            ref.alt = '';
-            ref.draggable = false;
-            ref.style.transform = `rotate(${rotate}deg)`;
-            wrap.appendChild(ref);
-        }
-        return wrap;
+    // Una forma (l'id viene sempre da SHAPES, mai dal testo del JSON inserito come HTML)
+    function makeShape(id) {
+        const svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 100 100');
+        svg.setAttribute('class', 'shape');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.innerHTML = SHAPES[id];
+        return svg;
     }
 
-    function renderModel(round) {
-        modelEl.replaceChildren(makeFigure(round.figure, round.modelRotation, false, REF_ON_MODEL));
+    // La griglia del round: la cella "?" resta vuota finché non si risponde
+    function renderGrid(grid) {
+        const el = document.createElement('div');
+        el.className = 'pattern-grid';
+        el.style.setProperty('--gcols', String(grid[0].length));
+        questionCell = null;
+
+        grid.forEach(row => row.forEach(id => {
+            const cell = document.createElement('div');
+            cell.className = 'pattern-cell';
+            if (id === HOLE) {
+                cell.classList.add('q-cell');
+                cell.textContent = HOLE;
+                questionCell = cell;
+            } else {
+                cell.appendChild(makeShape(id));
+            }
+            el.appendChild(cell);
+        }));
+
+        gridEl.replaceChildren(el);
     }
 
     function renderOptions() {
@@ -455,7 +471,12 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.className = 'grid-button option-btn';
             // Nessuna informazione sulla risposta negli attributi
             btn.setAttribute('aria-label', `Alternativa ${i + 1}`);
-            btn.appendChild(makeFigure(opt.figure, opt.rotate, opt.mirror, REF_ON_OPTIONS));
+
+            const wrap = document.createElement('div');
+            wrap.className = 'shape-wrap';
+            wrap.appendChild(makeShape(opt.shape));
+            btn.appendChild(wrap);
+
             btn.addEventListener('click', () => handlePick(i, btn));
             optionsEl.appendChild(btn);
             return btn;
@@ -473,10 +494,9 @@ document.addEventListener('DOMContentLoaded', () => {
         roundIndex = index;
         const round = rounds[roundIndex];
 
-        // La risposta corretta è la stessa figura ruotata (mai specchiata)
         options = [
-            { figure: round.figure, rotate: round.correctRotation, mirror: false, correct: true },
-            ...round.wrong.map(w => ({ ...w, correct: false }))
+            { shape: round.answer, correct: true },
+            ...round.wrong.map(shape => ({ shape, correct: false }))
         ];
         if (SHUFFLE_OPTIONS) shuffle(options);
 
@@ -485,21 +505,12 @@ document.addEventListener('DOMContentLoaded', () => {
         revealCount = 0;
 
         if (instructionBanner) instructionBanner.textContent = round.instruction;
-        renderModel(round);
+        renderGrid(round.grid);
         renderOptions();
         updateCounters();
         setOverallProgress(roundIndex);
         setButtonState('help');
         startElapsedTimer();
-    }
-
-    function checkImage(src) {
-        return new Promise(resolve => {
-            const img = new Image();
-            img.onload = () => resolve(true);
-            img.onerror = () => resolve(false);
-            img.src = src;
-        });
     }
 
     async function initGame() {
@@ -526,54 +537,32 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Figure: {id: file}
-            shapes = {};
-            Object.entries(data.shapes && typeof data.shapes === 'object' ? data.shapes : {}).forEach(([id, file]) => {
-                if (typeof file === 'string' && file.trim() !== '') shapes[id] = file.trim();
-                else console.warn(`Figura "${id}" scartata: manca il file.`);
-            });
-            if (Object.keys(shapes).length === 0) {
-                showLoadError('Nessuna figura definita nel file del gioco.');
-                return;
-            }
-            const hasShape = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(shapes, id);
-
             const isText = s => typeof s === 'string' && s.trim() !== '';
-            const isNum = n => typeof n === 'number' && Number.isFinite(n);
-            const mod360 = n => ((n % 360) + 360) % 360;
-            const optKey = (figure, mirror, rotate) => `${figure}|${mirror ? 1 : 0}|${mod360(rotate)}`;
 
-            const isValidWrong = (w, figure) =>
-                w &&
-                hasShape(w.figure) &&
-                (w.rotate === undefined || isNum(w.rotate)) &&
-                (w.mirror === undefined || typeof w.mirror === 'boolean') &&
-                // la stessa figura non specchiata sarebbe una risposta corretta
-                (w.figure !== figure || w.mirror === true);
+            // Griglia rettangolare, con esattamente una cella "?" e tutte le altre forme note
+            const isGrid = g =>
+                Array.isArray(g) && g.length >= MIN_DIM && g.length <= MAX_DIM &&
+                g.every(row =>
+                    Array.isArray(row) &&
+                    row.length >= MIN_DIM && row.length <= MAX_DIM &&
+                    row.length === g[0].length &&
+                    row.every(c => c === HOLE || SHAPE_IDS.includes(c))) &&
+                g.flat().filter(c => c === HOLE).length === 1;
 
             const isValidRound = r =>
                 r &&
-                hasShape(r.figure) &&
-                (r.modelRotation === undefined || isNum(r.modelRotation)) &&
-                isNum(r.correctRotation) &&
+                isGrid(r.grid) &&
+                SHAPE_IDS.includes(r.answer) &&
                 Array.isArray(r.wrong) &&
                 r.wrong.length >= 1 && r.wrong.length <= MAX_WRONG &&
-                r.wrong.every(w => isValidWrong(w, r.figure)) &&
-                // la risposta corretta e le alternative devono essere tutte diverse
-                new Set([
-                    optKey(r.figure, false, r.correctRotation),
-                    ...r.wrong.map(w => optKey(w.figure, w.mirror === true, w.rotate || 0))
-                ]).size === r.wrong.length + 1;
+                r.wrong.every(s => SHAPE_IDS.includes(s)) &&
+                // risposta e alternative devono essere tutte diverse tra loro
+                new Set([r.answer, ...r.wrong]).size === r.wrong.length + 1;
 
             rounds = data.rounds.filter(isValidRound).map(r => ({
-                figure: r.figure,
-                modelRotation: r.modelRotation || 0,
-                correctRotation: r.correctRotation,
-                wrong: r.wrong.map(w => ({
-                    figure: w.figure,
-                    rotate: w.rotate || 0,
-                    mirror: w.mirror === true
-                })),
+                grid: r.grid,
+                answer: r.answer,
+                wrong: r.wrong,
                 instruction: isText(r.instruction)
                     ? r.instruction
                     : (isText(data.instruction) ? data.instruction : DEFAULT_INSTRUCTION)
@@ -587,30 +576,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Le immagini delle figure devono esistere: i round che ne usano di mancanti vengono scartati
-            const usedIds = new Set();
-            rounds.forEach(r => { usedIds.add(r.figure); r.wrong.forEach(w => usedIds.add(w.figure)); });
-            const missing = new Set();
-            await Promise.all([...usedIds].map(async id => {
-                if (!(await checkImage(shapes[id]))) missing.add(id);
-            }));
-            if (missing.size > 0) {
-                console.warn(`Immagini non trovate: ${[...missing].map(id => shapes[id]).join(', ')}. Round scartati.`);
-                rounds = rounds.filter(r => ![r.figure, ...r.wrong.map(w => w.figure)].some(id => missing.has(id)));
-            }
-            if (rounds.length === 0) {
-                showLoadError('Immagini delle figure non trovate.');
-                return;
-            }
-
             if (SHUFFLE_ROUNDS) shuffle(rounds);
-
-            // Sistema di riferimento: percorso dal JSON ("reference"); se manca, nessuna sovrapposizione
-            referenceSrc = isText(data.reference) ? data.reference.trim() : '';
-            if (referenceSrc && !(await checkImage(referenceSrc))) {
-                console.warn(`Sistema di riferimento non trovato: ${referenceSrc}`);
-                referenceSrc = '';
-            }
 
             results = [];
             if (gameTitle && data.title) gameTitle.textContent = data.title;
@@ -683,7 +649,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // --- Click su una conseguenza ---
+    // --- Click su un'alternativa ---
     async function handlePick(index, button) {
         if (isGameCompleted || isGameLoading || button.disabled) return;
         if (!options[index]) return;
@@ -712,6 +678,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         button.classList.add('selected');
         button.setAttribute('aria-pressed', 'true');
+
+        // La forma scelta completa la griglia
+        if (questionCell) {
+            questionCell.classList.add('solved');
+            questionCell.replaceChildren(makeShape(options[index].shape));
+        }
 
         const isLastRound = roundIndex >= rounds.length - 1;
 
