@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modello e figure da confrontare</title>
+
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* ---------- Pagina a altezza fissa: l'area di gioco occupa lo spazio che resta, senza scroll della pagina ---------- */
+        body { height: 100vh; height: 100dvh; min-height: 0; justify-content: flex-start; }
+        body.summary { height: auto; min-height: 100vh; justify-content: center; }
+        #game-area { flex: 1 1 0; min-height: 0; overflow-y: auto; align-items: flex-start; }
+
+        .quiz { width: 100%; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+        .field-label {
+            margin: 0; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
+            color: var(--accent);
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+
+        /* ---------- Modello ---------- */
+        .model-panel {
+            --box: 64px;
+            display: flex; align-items: center; gap: 16px; padding: 6px 22px;
+            background: var(--summary-background); border: 2px solid var(--border);
+            border-radius: 14px; color: var(--text);
+        }
+
+        /* ---------- Figure (bitmap) + punto arancione in alto a destra ---------- */
+        .fig-wrap { position: relative; display: flex; align-items: center; justify-content: center; width: var(--box); height: var(--box); }
+
+        /* Larghezza e altezza (in %) sono impostate da JS in base alle proporzioni dell'immagine e a "size" */
+        .fig-inner { position: relative; }
+        .fig { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+
+        /* Il punto ruota e si specchia insieme alla figura; --d è il suo diametro */
+        .fig-inner::after {
+            content: ''; position: absolute;
+            top: calc(var(--d) * -0.3); right: calc(var(--d) * -0.3);
+            width: var(--d); height: var(--d); border-radius: 50%;
+            background: var(--accent); box-shadow: 0 0 0 1.5px var(--border); pointer-events: none;
+        }
+
+        /* ---------- Griglia: le colonne e la dimensione delle celle le calcola JS (fitLayout) ---------- */
+        .options-grid { display: grid; gap: 10px; justify-content: center; }
+
+        .grid-button.option-btn {
+            --box: calc(var(--cell, 80px) - 12px);
+            width: var(--cell, 80px); height: var(--cell, 80px); min-height: 0; padding: 0;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* Stati: segnata (non ancora confermata) / dopo la conferma */
+        .grid-button.marked { background: var(--grid-btn-hovered); border-color: var(--grid-btn-hovered-border-color); box-shadow: 0 0 0 3px var(--accent); }
+        .grid-button.help-correct.marked { background: var(--grid-btn-help); border-color: var(--grid-btn-help-border-color); }
+        .grid-button.wrong-final { background: rgba(239, 68, 68, 0.35); border-color: var(--wrong); box-shadow: none; }
+        .grid-button.missed { background: rgba(16, 185, 129, 0.25); border: 2px dashed var(--grid-btn-selected); }
+        .grid-button.dim { opacity: 0.5; }
+
+        #confirm-btn:disabled { opacity: 0.45; }
+
+        @media (max-width: 700px) { .model-panel { --box: 52px; padding: 6px 14px; } }
+
+        /* ---------- Pulsanti principali (come nel template) ---------- */
+        .cool-btn { font-size: 1.5rem; font-weight: 400; }
+        #reveal-btn .fa, #reveal-btn:hover .fa, #reveal-btn:focus .fa, #reveal-btn:active .fa {
+            font-size: 25px; line-height: 1; color: #fff; transform: none !important; animation: none !important; transition: none !important;
+        }
+    </style>
+</head>
+
+<body>
+    <h1 id="game-title">Modello e figure da confrontare</h1>
+
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <div id="instruction-banner" aria-live="polite">Caricamento...</div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Tieni premuto per un aiuto!</span>
+        </button>
+        <button id="confirm-btn" class="cool-btn" disabled>
+            <i class="fa fa-check"></i><span class="btn-text">Conferma</span>
+        </button>
+    </div>
+
+    <div id="game-area">
+        <div class="quiz">
+            <div class="model-panel" id="model-panel">
+                <p class="field-label">Modello</p>
+                <span id="model-fig"></span>
+            </div>
+            <div class="options-grid" id="options-grid"></div>
+        </div>
+    </div>
+
+    <h1 id="progress-title">Progresso</h1>
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr><th>Round</th><th>Tempo</th><th>Mosse</th><th>Aiuti</th><th>Punti</th></tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'set-1.json';
+    const DEFAULT_INSTRUCTION = 'Segna tutte le figure che hanno lo stesso orientamento del modello, ignorando dimensione e colore.';
+    const IMAGE_DIR = '../../images/shapes/';
+    const MIN_ITEMS = 2, MAX_ITEMS = 24;
+    const MIN_SIZE = 0.4;        // scala minima di una figura (1 = massima)
+    const LONG_SIDE = 0.82;      // lato lungo della figura rispetto alla cella (lascia spazio alla rotazione)
+    const DOT = 0.27;            // diametro del punto rispetto al lato corto della figura
+    const GAP = 10, MIN_CELL = 44, MAX_CELL = 110;
+    const SHUFFLE_ROUNDS = true;
+    const SHUFFLE_ITEMS  = true;
+
+    // --- Stato ---
+    let rounds = [], roundIndex = 0, results = [];
+    let options = [];            // [{image, rotate, mirror, size, correct, marked}]
+    let optionBtns = [];
+    let aspects = {};            // file immagine -> larghezza / altezza
+    let startTime = 0, elapsedSeconds = 0, elapsedTimerInterval = null;
+    let isGameCompleted = false, isGameLoading = true;
+    let moveCount = 0, revealCount = 0;
+
+    // --- Elementi ---
+    const $ = id => document.getElementById(id);
+    const gameTitle = $('game-title'), gameArea = $('game-area'), modelEl = $('model-panel'), modelFig = $('model-fig');
+    const optionsEl = $('options-grid'), actionControls = $('action-controls');
+    const revealBtn = $('reveal-btn'), confirmBtn = $('confirm-btn'), btnIcon = $('btn-icon');
+    const movesValueEl = $('moves-value'), revealsValueEl = $('reveals-value'), roundValueEl = $('round-value');
+    const progressBarFill = $('progress-bar-fill'), instructionBanner = $('instruction-banner'), timeValueEl = $('time-value');
+    const summaryScreen = $('summary-screen'), summaryTbody = $('summary-tbody'), summaryTotals = $('summary-totals');
+    const gameStats = $('game-stats'), progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = $('progress-title');
+    const gameElements = [gameArea, gameStats, instructionBanner, progressBar, progressBarTitle, gameTitle, actionControls];
+
+    function playSound(name) { if (typeof safePlay === 'function') safePlay(name); }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // --- Pulsante principale ---
+    const BUTTON_STATES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const BUTTON_ICONS = Object.values(BUTTON_STATES).map(s => s.icon);
+
+    function setButtonState(mode) {
+        const state = BUTTON_STATES[mode];
+        btnIcon.classList.remove(...BUTTON_ICONS);
+        btnIcon.classList.add(state.icon);
+        revealBtn.querySelector('.btn-text').textContent = state.text;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => { if (el) el.style.display = visible ? '' : 'none'; });
+        summaryScreen.style.display = visible ? 'none' : 'block';
+        document.body.classList.toggle('summary', !visible);
+    }
+
+    // --- Timer ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        timeValueEl.textContent = elapsedSeconds + 's';
+    }
+    function stopElapsedTimer() { clearInterval(elapsedTimerInterval); elapsedTimerInterval = null; }
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, bold = false) {
+        const td = document.createElement('td');
+        if (bold) { const s = document.createElement('strong'); s.textContent = text; td.appendChild(s); }
+        else td.textContent = text;
+        row.appendChild(td);
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        summaryTbody.innerHTML = '';
+        results.forEach(r => {
+            const row = document.createElement('tr');
+            addCell(row, r.title, true);
+            addCell(row, `${r.seconds}s`);
+            addCell(row, String(r.moves));
+            addCell(row, String(r.reveals));
+            addCell(row, `${r.score}%`, true);
+            summaryTbody.appendChild(row);
+        });
+
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        const avg = results.length ? Math.min(100, Math.max(0, Math.round(sum('score') / results.length))) : 0;
+        summaryTotals.innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('reveals')}</strong></div>
+            <div>Punti: <strong>${avg}%</strong></div>
+        `;
+    }
+
+    // --- Interfaccia ---
+    function updateCounters() {
+        movesValueEl.textContent = moveCount;
+        revealsValueEl.textContent = revealCount;
+        roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+    function setOverallProgress(done) {
+        progressBarFill.style.width = (rounds.length ? (done / rounds.length) * 100 : 0) + '%';
+    }
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        instructionBanner.textContent = message;
+    }
+
+    // Una figura, ruotata e/o specchiata. Il blocco figura + punto ha le proporzioni dell'immagine
+    // e ruota attorno al suo centro, dentro un quadrato (--box) che ne contiene anche la rotazione.
+    function makeFigure(image, rotate, mirror = false, size = 1) {
+        const wrap = document.createElement('span');
+        wrap.className = 'fig-wrap';
+        wrap.setAttribute('aria-hidden', 'true');
+
+        const a = aspects[image];                     // larghezza / altezza
+        const long = LONG_SIDE * size;
+        const w = a >= 1 ? long : long * a;
+        const h = a >= 1 ? long / a : long;
+
+        const inner = document.createElement('span');
+        inner.className = 'fig-inner';
+        inner.style.width = (w * 100) + '%';
+        inner.style.height = (h * 100) + '%';
+        inner.style.setProperty('--d', `calc(var(--box) * ${(Math.min(w, h) * DOT).toFixed(4)})`);
+        inner.style.transform = `rotate(${rotate}deg)` + (mirror ? ' scaleX(-1)' : '');
+
+        const img = document.createElement('img');
+        img.className = 'fig';
+        img.src = IMAGE_DIR + image;
+        img.alt = '';
+        img.draggable = false;
+        inner.appendChild(img);
+
+        wrap.appendChild(inner);
+        return wrap;
+    }
+
+    // Colonne e dimensione delle celle: la combinazione più grande che entra nell'area di gioco
+    function fitLayout() {
+        const n = options.length;
+        if (!n) return;
+        const cs = getComputedStyle(gameArea);
+        const W = gameArea.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const H = gameArea.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - modelEl.offsetHeight - GAP;
+        if (W <= 0 || H <= 0) return;
+
+        let best = { cols: 1, s: 0 };
+        for (let c = 1; c <= n; c++) {
+            const r = Math.ceil(n / c);
+            const s = Math.min((W - (c - 1) * GAP) / c, (H - (r - 1) * GAP) / r);
+            if (s > best.s) best = { cols: c, s };
+        }
+        const s = Math.max(MIN_CELL, Math.min(MAX_CELL, Math.floor(best.s)));
+        optionsEl.style.gridTemplateColumns = `repeat(${best.cols}, ${s}px)`;
+        optionsEl.style.setProperty('--cell', s + 'px');
+    }
+
+    function renderOptions(round) {
+        optionsEl.innerHTML = '';
+        optionBtns = options.map((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'grid-button option-btn';
+            btn.setAttribute('aria-label', `Figura ${i + 1}`);   // nessuna informazione sulla risposta
+            btn.setAttribute('aria-pressed', 'false');
+            btn.appendChild(makeFigure(opt.image, opt.rotate, opt.mirror, opt.size));
+            btn.addEventListener('click', () => handleToggle(i, btn));
+            optionsEl.appendChild(btn);
+            return btn;
+        });
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        options = round.items.map(it => ({ ...it, marked: false }));
+        if (SHUFFLE_ITEMS) shuffle(options);
+
+        isGameCompleted = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        instructionBanner.textContent = round.instruction;
+        modelFig.replaceChildren(makeFigure(round.modelImage, round.modelRotate));
+        renderOptions(round);
+        fitLayout();
+        updateCounters();
+        setOverallProgress(roundIndex);
+        setButtonState('help');
+        confirmBtn.disabled = true;
+        confirmBtn.classList.remove('smooth-hidden');
+        startElapsedTimer();
+    }
+
+    function loadImageAspect(src) {
+        return new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => resolve(img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0);
+            img.onerror = () => resolve(0);
+            img.src = src;
+        });
+    }
+
+    async function initGame() {
+        let jsonFile = DEFAULT_JSON;
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..') && !param.includes('//') && !param.startsWith('/');
+            if (isSafe) jsonFile = param;
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            const isText = s => typeof s === 'string' && s.trim() !== '';
+            const isNum = n => typeof n === 'number' && Number.isFinite(n);
+            const isRot = n => isNum(n) && n % 90 === 0;
+            const mod360 = n => ((n % 360) + 360) % 360;
+            const isFile = s => typeof s === 'string' && /^[\w\-]+\.(png|jpe?g|webp|svg)$/i.test(s);
+
+            const isValidItem = it => it && isRot(it.rotate) &&
+                (it.mirror === undefined || typeof it.mirror === 'boolean') &&
+                (it.size === undefined || (isNum(it.size) && it.size >= MIN_SIZE && it.size <= 1)) &&
+                (it.image === undefined || isFile(it.image));
+
+            // Corretta = stessa rotazione del modello e non specchiata
+            const isCorrect = (it, modelRot) => it.mirror !== true && mod360(it.rotate) === mod360(modelRot);
+
+            const isValidRound = r => {
+                if (!r || (r.image !== undefined && !isFile(r.image))) return false;
+                if (r.model && r.model.image !== undefined && !isFile(r.model.image)) return false;
+                if (r.model !== undefined && !(r.model && (r.model.rotate === undefined || isRot(r.model.rotate)))) return false;
+                if (!Array.isArray(r.items) || r.items.length < MIN_ITEMS || r.items.length > MAX_ITEMS) return false;
+                if (!r.items.every(isValidItem)) return false;
+                // il modello e ogni figura devono avere un'immagine: propria o quella di default del round
+                if (!((r.model && r.model.image) || r.image) || !r.items.every(it => it.image || r.image)) return false;
+                const modelRot = (r.model && r.model.rotate) || 0;
+                const correct = r.items.filter(it => isCorrect(it, modelRot)).length;
+                return correct >= 1 && correct < r.items.length;
+            };
+
+            rounds = data.rounds.filter(isValidRound).map(r => {
+                const modelRotate = (r.model && r.model.rotate) || 0;
+                return {
+                    modelImage: (r.model && r.model.image) || r.image,
+                    modelRotate,
+                    items: r.items.map(it => ({
+                        rotate: it.rotate,
+                        mirror: it.mirror === true,
+                        size: it.size === undefined ? 1 : it.size,
+                        image: it.image || r.image,
+                        correct: isCorrect(it, modelRotate)
+                    })),
+                    instruction: isText(r.instruction) ? r.instruction
+                        : (isText(data.instruction) ? data.instruction : DEFAULT_INSTRUCTION)
+                };
+            });
+
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) { showLoadError('Nessun round valido.'); return; }
+
+            // Le immagini devono esistere; le loro proporzioni servono per disegnare le figure
+            aspects = {};
+            const files = new Set(rounds.flatMap(r => [r.modelImage, ...r.items.map(it => it.image)]));
+            await Promise.all([...files].map(async f => {
+                aspects[f] = await loadImageAspect(IMAGE_DIR + f);
+            }));
+            const missing = Object.keys(aspects).filter(f => !aspects[f]);
+            if (missing.length) {
+                console.warn(`Immagini non trovate in ${IMAGE_DIR}: ${missing.join(', ')}. Round scartati.`);
+                rounds = rounds.filter(r => aspects[r.modelImage] && r.items.every(it => aspects[it.image]));
+            }
+            if (rounds.length === 0) { showLoadError('Immagini delle figure non trovate.'); return; }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (data.title) gameTitle.textContent = data.title;
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+            fitLayout();   // ora che la pagina è visibile le misure sono quelle reali
+        } catch (err) {
+            console.error(`Could not load ${jsonFile}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitLayout).observe(gameArea);
+    window.addEventListener('resize', fitLayout);
+
+    // --- Aiuto: tieni premuto per vedere le figure corrette ---
+    let helpActive = false;
+    const startHelp = (e) => {
+        if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+        if (helpActive || isGameCompleted || isGameLoading) return;
+        helpActive = true;
+        if (e && e.pointerId !== undefined) { try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {} }
+        playSound('help');
+        revealCount++;
+        updateCounters();
+        options.forEach((opt, i) => { if (opt.correct) optionBtns[i].classList.add('help-correct'); });
+    };
+    const endHelp = (e) => {
+        helpActive = false;
+        if (e && e.pointerId !== undefined) { try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {} }
+        optionBtns.forEach(btn => btn.classList.remove('help-correct'));
+    };
+
+    revealBtn.addEventListener('pointerdown', startHelp);
+    revealBtn.addEventListener('pointerup', endHelp);
+    revealBtn.addEventListener('pointerleave', endHelp);
+    revealBtn.addEventListener('pointercancel', endHelp);
+    revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+    revealBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e); });
+    revealBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') endHelp(e); });
+    revealBtn.addEventListener('blur', endHelp);
+    revealBtn.addEventListener('click', () => {
+        if (!isGameCompleted) return;
+        if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+        else showSummaryScreen();
+    });
+
+    // --- Segna / togli il segno a una figura ---
+    function handleToggle(index, button) {
+        if (isGameCompleted || isGameLoading) return;
+        const opt = options[index];
+        opt.marked = !opt.marked;
+        button.classList.toggle('marked', opt.marked);
+        button.setAttribute('aria-pressed', String(opt.marked));
+        moveCount++;
+        updateCounters();
+        confirmBtn.disabled = !options.some(o => o.marked);
+    }
+
+    // --- Conferma: chiude il round. Punteggio = esatte / (esatte + errate + mancanti) ---
+    async function handleConfirm() {
+        if (isGameCompleted || isGameLoading || !options.some(o => o.marked)) return;
+
+        isGameCompleted = true;
+        stopElapsedTimer();
+        syncElapsed();
+
+        let hits = 0, wrong = 0, missed = 0, firstHit = null;
+        options.forEach((opt, i) => {
+            const btn = optionBtns[i];
+            btn.style.pointerEvents = 'none';
+            btn.classList.remove('marked', 'help-correct');
+            if (opt.marked && opt.correct) { hits++; btn.classList.add('selected'); firstHit = firstHit || btn; }
+            else if (opt.marked) { wrong++; btn.classList.add('wrong-final'); }
+            else if (opt.correct) { missed++; btn.classList.add('missed'); }
+            else btn.classList.add('dim');
+        });
+
+        const score = Math.min(100, Math.max(0, Math.round(hits / (hits + wrong + missed) * 100)));
+        results.push({
+            title: `Round ${roundIndex + 1}`,
+            seconds: elapsedSeconds,
+            moves: moveCount,
+            reveals: revealCount,
+            score
+        });
+
+        confirmBtn.disabled = true;
+        confirmBtn.classList.add('smooth-hidden');
+        instructionBanner.textContent = `Punteggio del round: ${score}%`;
+
+        const isLastRound = roundIndex >= rounds.length - 1;
+        setOverallProgress(roundIndex + 1);
+        setButtonState(isLastRound ? 'done' : 'next');
+
+        let confettiPromise = null;
+        if (isLastRound && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            confettiPromise = (async () => {
+                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+            })().catch(err => console.warn('Confetti animation failed:', err));
+        }
+
+        if (score === 100 && firstHit && typeof Checkmark !== 'undefined') {
+            try {
+                playSound('next_round');
+                await Checkmark.show({ element: firstHit, size: 48, rise: 70, duration: 1600 });
+            } catch (err) {
+                console.warn('Checkmark animation failed:', err);
+            }
+        } else if (score < 100) {
+            playSound('error');
+        }
+
+        if (confettiPromise) await confettiPromise;
+    }
+    confirmBtn.addEventListener('click', handleConfirm);
+
+    initGame();
+});
+</script>
+</body>
+</html>

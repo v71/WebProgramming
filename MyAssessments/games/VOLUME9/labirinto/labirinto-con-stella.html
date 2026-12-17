@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Labirinto con stella</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* ---------- Area di gioco: si adatta al contenuto, altezza massima fissa ---------- */
+        #game-area {
+            width: fit-content;
+            max-width: 100%;
+            max-height: 450px;
+            overflow-y: auto;
+            align-items: flex-start;
+        }
+
+        /* ---------- Riquadro del labirinto ---------- */
+        .maze-panel {
+            width: 580px;
+            max-width: 100%;
+            margin: auto;               /* centra senza tagliare l'inizio se c'è scroll */
+            padding: 12px;
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            color: var(--text);
+            touch-action: none;         /* il dito traccia il percorso, non scorre la pagina */
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: crosshair;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .maze-panel:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        /* Lampeggio quando si tocca una parete (nessun movimento: il puntatore resta allineato) */
+        .maze-panel.bump {
+            border-color: var(--wrong);
+            box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35);
+        }
+
+        .maze-svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            max-height: 360px;
+        }
+
+        /* Pareti */
+        .maze-walls {
+            fill: none;
+            stroke: var(--text);
+            stroke-width: 4;
+            stroke-linecap: round;
+        }
+
+        /* Percorso tracciato */
+        .maze-path {
+            fill: none;
+            stroke: var(--accent);
+            stroke-width: 7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            opacity: 0.95;
+            transition: stroke 0.3s ease;
+        }
+        .maze-panel.solved .maze-path { stroke: var(--grid-btn-selected); }
+
+        /* Percorso suggerito (aiuto, visibile solo mentre si tiene premuto) */
+        .maze-help {
+            fill: none;
+            stroke: var(--grid-btn-help);
+            stroke-width: 5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-dasharray: 1 11;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .maze-help.visible { opacity: 1; }
+
+        /* Stella */
+        .maze-star {
+            fill: #fbbf24;
+            stroke: #000;
+            stroke-width: 2;
+            stroke-linejoin: round;
+            transform-box: fill-box;
+            transform-origin: center;
+            transition: fill 0.3s ease;
+        }
+        .maze-star.collected { fill: var(--accent-3); }
+        .maze-star.pulse { animation: starPulse 0.7s ease; }
+
+        @keyframes starPulse {
+            0%, 100% { transform: scale(1); }
+            40%      { transform: scale(1.6); }
+        }
+
+        /* Punta del percorso */
+        .maze-head {
+            fill: #fff;
+            stroke: #000;
+            stroke-width: 2;
+            pointer-events: none;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+        .maze-head.idle { animation: headPulse 1.3s ease-in-out infinite; }
+
+        @keyframes headPulse {
+            0%, 100% { transform: scale(1); }
+            50%      { transform: scale(1.4); }
+        }
+
+        /* Entrata e uscita */
+        .maze-dot { stroke: #fff; stroke-width: 2; }
+        .maze-dot.start { fill: var(--accent-3); }
+        .maze-dot.exit  { fill: var(--progress-bar-fill-start); }
+
+        .maze-label {
+            fill: var(--text);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-anchor: middle;
+            paint-order: stroke;
+            stroke: #000;
+            stroke-width: 3px;
+            stroke-linejoin: round;
+        }
+
+        @media (max-width: 700px) {
+            .maze-panel { padding: 8px; }
+        }
+
+        /* ---------- Pulsante principale (come nel template) ---------- */
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        /* Icona del pulsante Help: contorno sottile, ferma in hover/focus/active */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Labirinto con stella</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (il labirinto è generato da JS) -->
+    <div id="game-area">
+        <div class="maze-panel" id="maze-panel" tabindex="0"
+             aria-label="Labirinto. Tieni premuto sul pallino e trascina fino all'uscita passando per la stella. Puoi usare anche le frecce della tastiera."></div>
+    </div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Tempo</th>
+                    <th>Mosse</th>
+                    <th>Aiuti</th>
+                    <th>Punti</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'set-2.json';
+    const DEFAULT_INSTRUCTION = "Traccia il percorso dall'entrata all'uscita senza attraversare le pareti e passando obbligatoriamente per il simbolo della stella.";
+    const MSG_NEED_STAR = 'Prima di uscire devi passare per la stella!';
+    const STAR_SOUND = 'next_round';   // suono quando si prende la stella
+
+    // Limiti dei labirinti accettati dal JSON
+    const MIN_DIM = 3;       // righe e colonne minime
+    const MAX_ROWS = 8;
+    const MAX_COLS = 12;
+
+    // Geometria del disegno (unità del viewBox)
+    const CELL = 40;         // lato di una cella
+    const MX = 72;           // margine sinistro/destro (spazio per pallini ed etichette)
+    const MY = 46;           // margine sopra/sotto
+    const SIDE_DOT = 30;     // distanza del pallino dal bordo (entrata/uscita a sinistra o a destra)
+    const END_DOT = 20;      // distanza del pallino dal bordo (entrata/uscita sopra o sotto)
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    const SHUFFLE_ROUNDS = true;   // false = round nell'ordine del file
+
+    // Parametri del punteggio (Mosse = urti contro le pareti / uscite senza stella)
+    const SCORING = {
+        start: 100,
+        mistakePenalty: 3,       // per ogni errore
+        revealPenalty: 10,       // per ogni aiuto
+        secondsPerPoint: 3       // ogni N secondi = -1 punto
+    };
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let maze = null;             // labirinto del round corrente
+    let path = [];               // celle percorse: [{r, c}]
+    let starTouched = false;
+    let dragging = false;
+    let blockedKey = null;       // evita di contare più volte lo stesso urto
+    let startPt = null;          // posizione del pallino di entrata
+    let exitPt = null;           // posizione del pallino di uscita
+    let svgRoot = null, pathEl = null, helpEl = null, starEl = null, headEl = null, exitDotEl = null;
+    let currentInstruction = '';
+    let bannerTimer = null;
+    let bumpTimer = null;
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let isGameCompleted = false;
+    let isGameLoading = true;
+    let moveCount = 0;
+    let revealCount = 0;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const mazePanel = document.getElementById('maze-panel');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const movesValueEl = document.getElementById('moves-value');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // --- Suoni (non blocca il gioco se sound.js manca) ---
+    function playSound(name) {
+        if (typeof safePlay === 'function') safePlay(name);
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // --- Banner delle istruzioni ---
+    function banner(txt) {
+        if (instructionBanner) instructionBanner.textContent = txt;
+    }
+
+    // Messaggio temporaneo, poi torna l'istruzione del round
+    function flashBanner(txt, ms = 2600) {
+        banner(txt);
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => banner(currentInstruction), ms);
+    }
+
+    // --- Pulsante principale (aiuto / prossimo / fatto) ---
+    const BUTTON_STATES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Clicca qui per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const BUTTON_ICONS = Object.values(BUTTON_STATES).map(s => s.icon);
+
+    function setButtonState(mode) {
+        const state = BUTTON_STATES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...BUTTON_ICONS);
+            btnIcon.classList.add(state.icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = state.text;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio (ogni urto contro una parete è un errore) ---
+    function computeScore() {
+        const raw = SCORING.start
+            - moveCount * SCORING.mistakePenalty
+            - revealCount * SCORING.revealPenalty
+            - Math.floor(elapsedSeconds / SCORING.secondsPerPoint);
+        return Math.max(0, raw);
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, bold = false) {
+        const td = document.createElement('td');
+        if (bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        if (summaryTbody) {
+            summaryTbody.innerHTML = '';
+            results.forEach(r => {
+                const row = document.createElement('tr');
+                addCell(row, r.title, true);
+                addCell(row, `${r.seconds}s`);
+                addCell(row, String(r.moves));
+                addCell(row, String(r.reveals));
+                addCell(row, String(r.score), true);
+                summaryTbody.appendChild(row);
+            });
+        }
+
+        if (summaryTotals) {
+            const sum = key => results.reduce((t, r) => t + r[key], 0);
+            summaryTotals.innerHTML = `
+                <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+                <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+                <div>Aiuti Totali: <strong>${sum('reveals')}</strong></div>
+                <div>Punti: <strong>${sum('score')}</strong></div>
+            `;
+        }
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (movesValueEl) movesValueEl.textContent = moveCount;
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    // =====================================================================
+    // LABIRINTO: lettura e verifica del JSON
+    //
+    // Formato (disegno in testo, 3 caratteri per cella):
+    //   +--+--+      '+' angoli, '--' parete orizzontale, '  ' passaggio
+    //   |S    |      '|' parete verticale, ' ' passaggio
+    //   +  +--+      dentro la cella: 'S' entrata, 'E' uscita, '*' stella
+    //   |  * E
+    //   +--+--+
+    // L'entrata e l'uscita sono le due sole aperture sul bordo esterno.
+    // =====================================================================
+    // <MAZE-LOGIC>
+    function neighbours(m, r, c) {
+        const out = [];
+        if (r > 0 && !m.hWall[r][c]) out.push({ r: r - 1, c });
+        if (r < m.rows - 1 && !m.hWall[r + 1][c]) out.push({ r: r + 1, c });
+        if (c > 0 && !m.vWall[r][c]) out.push({ r, c: c - 1 });
+        if (c < m.cols - 1 && !m.vWall[r][c + 1]) out.push({ r, c: c + 1 });
+        return out;
+    }
+
+    // Percorso più breve tra due celle (blocked = cella da non attraversare)
+    function findPath(m, from, to, blocked) {
+        const key = p => p.r * m.cols + p.c;
+        const prev = new Map([[key(from), null]]);
+        const queue = [from];
+        while (queue.length) {
+            const cur = queue.shift();
+            if (cur.r === to.r && cur.c === to.c) {
+                const out = [];
+                for (let p = cur; p; p = prev.get(key(p))) out.unshift(p);
+                return out;
+            }
+            for (const n of neighbours(m, cur.r, cur.c)) {
+                if (blocked && n.r === blocked.r && n.c === blocked.c) continue;
+                if (prev.has(key(n))) continue;
+                prev.set(key(n), cur);
+                queue.push(n);
+            }
+        }
+        return null;
+    }
+
+    function parseMaze(lines) {
+        if (!Array.isArray(lines) || !lines.every(l => typeof l === 'string')) return null;
+        if (lines.length % 2 === 0) return null;
+        const rows = (lines.length - 1) / 2;
+        const width = lines[0].length;
+        if ((width - 1) % 3 !== 0) return null;
+        const cols = (width - 1) / 3;
+        if (rows < MIN_DIM || rows > MAX_ROWS || cols < MIN_DIM || cols > MAX_COLS) return null;
+        if (!lines.every(l => l.length === width)) return null;
+
+        const hWall = Array.from({ length: rows + 1 }, () => new Array(cols).fill(false));
+        const vWall = Array.from({ length: rows }, () => new Array(cols + 1).fill(false));
+        const marks = { S: [], E: [], '*': [] };
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (i % 2 === 0) {
+                const r = i / 2;
+                for (let x = 0; x < width; x += 3) if (line[x] !== '+') return null;
+                for (let c = 0; c < cols; c++) {
+                    const a = line[3 * c + 1], b = line[3 * c + 2];
+                    if (a !== b || (a !== '-' && a !== ' ')) return null;
+                    hWall[r][c] = a === '-';
+                }
+            } else {
+                const r = (i - 1) / 2;
+                for (let c = 0; c <= cols; c++) {
+                    const ch = line[3 * c];
+                    if (ch !== '|' && ch !== ' ') return null;
+                    vWall[r][c] = ch === '|';
+                }
+                for (let c = 0; c < cols; c++) {
+                    const mk = line[3 * c + 1];
+                    if (line[3 * c + 2] !== ' ') return null;
+                    if (mk === ' ') continue;
+                    if (!Object.prototype.hasOwnProperty.call(marks, mk)) return null;
+                    marks[mk].push({ r, c });
+                }
+            }
+        }
+
+        if (marks.S.length !== 1 || marks.E.length !== 1 || marks['*'].length !== 1) return null;
+        const start = marks.S[0], exit = marks.E[0], star = marks['*'][0];
+
+        // Aperture sul bordo esterno: devono essere esattamente due (entrata e uscita)
+        const openings = [];
+        for (let c = 0; c < cols; c++) {
+            if (!hWall[0][c]) openings.push({ r: 0, c, side: 'top' });
+            if (!hWall[rows][c]) openings.push({ r: rows - 1, c, side: 'bottom' });
+        }
+        for (let r = 0; r < rows; r++) {
+            if (!vWall[r][0]) openings.push({ r, c: 0, side: 'left' });
+            if (!vWall[r][cols]) openings.push({ r, c: cols - 1, side: 'right' });
+        }
+        if (openings.length !== 2) return null;
+        const same = (a, b) => a.r === b.r && a.c === b.c;
+        const startOpen = openings.find(o => same(o, start));
+        const exitOpen = openings.find(o => same(o, exit));
+        if (!startOpen || !exitOpen || startOpen === exitOpen) return null;
+        if (same(start, exit) || same(start, star) || same(exit, star)) return null;
+
+        // Risolvibile: entrata -> stella (senza passare dall'uscita) -> uscita
+        const m = { rows, cols, hWall, vWall, start, exit, star, startOpen, exitOpen };
+        const toStar = findPath(m, start, star, exit);
+        const toExit = findPath(m, star, exit, null);
+        if (!toStar || !toExit) return null;
+        m.solution = toStar.concat(toExit.slice(1));
+        return m;
+    }
+    // </MAZE-LOGIC>
+
+    // =====================================================================
+    // LABIRINTO: disegno
+    // =====================================================================
+    function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
+        return el;
+    }
+
+    const cellX = c => MX + (c + 0.5) * CELL;
+    const cellY = r => MY + (r + 0.5) * CELL;
+    const centerOf = p => ({ x: cellX(p.c), y: cellY(p.r) });
+    const toPoints = pts => pts.map(p => `${p.x},${p.y}`).join(' ');
+
+    // Posizione del pallino fuori dal bordo, davanti all'apertura
+    function dotPoint(m, o) {
+        const W = m.cols * CELL, H = m.rows * CELL;
+        switch (o.side) {
+            case 'left':  return { x: MX - SIDE_DOT,     y: cellY(o.r) };
+            case 'right': return { x: MX + W + SIDE_DOT, y: cellY(o.r) };
+            case 'top':   return { x: cellX(o.c),        y: MY - END_DOT };
+            default:      return { x: cellX(o.c),        y: MY + H + END_DOT };
+        }
+    }
+
+    function starPoints(x, y, outer, inner) {
+        const pts = [];
+        for (let i = 0; i < 10; i++) {
+            const ang = -Math.PI / 2 + i * Math.PI / 5;
+            const rad = i % 2 === 0 ? outer : inner;
+            pts.push(`${(x + rad * Math.cos(ang)).toFixed(1)},${(y + rad * Math.sin(ang)).toFixed(1)}`);
+        }
+        return pts.join(' ');
+    }
+
+    function addDot(parent, pt, side, kind, text) {
+        const dot = svgEl('circle', { cx: pt.x, cy: pt.y, r: 9, class: `maze-dot ${kind}` });
+        const label = svgEl('text', {
+            x: pt.x,
+            y: side === 'top' ? pt.y - 13 : pt.y + 22,
+            class: 'maze-label'
+        });
+        label.textContent = text;
+        parent.append(dot, label);
+        return dot;
+    }
+
+    function renderMaze(m) {
+        const W = m.cols * CELL, H = m.rows * CELL;
+        const svg = svgEl('svg', {
+            viewBox: `0 0 ${W + 2 * MX} ${H + 2 * MY}`,
+            class: 'maze-svg',
+            role: 'img',
+            'aria-label': 'Labirinto'
+        });
+
+        // Pareti (un solo tracciato)
+        let d = '';
+        for (let r = 0; r <= m.rows; r++) {
+            for (let c = 0; c < m.cols; c++) {
+                if (m.hWall[r][c]) d += `M${MX + c * CELL} ${MY + r * CELL}h${CELL}`;
+            }
+        }
+        for (let r = 0; r < m.rows; r++) {
+            for (let c = 0; c <= m.cols; c++) {
+                if (m.vWall[r][c]) d += `M${MX + c * CELL} ${MY + r * CELL}v${CELL}`;
+            }
+        }
+        svg.appendChild(svgEl('path', { d, class: 'maze-walls' }));
+
+        startPt = dotPoint(m, m.startOpen);
+        exitPt = dotPoint(m, m.exitOpen);
+
+        pathEl = svgEl('polyline', { class: 'maze-path' });
+        helpEl = svgEl('polyline', {
+            class: 'maze-help',
+            points: toPoints([startPt, ...m.solution.map(centerOf), exitPt])
+        });
+        const sc = centerOf(m.star);
+        starEl = svgEl('polygon', { class: 'maze-star', points: starPoints(sc.x, sc.y, 14, 6) });
+        headEl = svgEl('circle', { class: 'maze-head', r: 8 });
+
+        svg.append(pathEl, helpEl, starEl);
+        addDot(svg, startPt, m.startOpen.side, 'start', 'ENTRATA');
+        exitDotEl = addDot(svg, exitPt, m.exitOpen.side, 'exit', 'USCITA');
+        svg.appendChild(headEl);
+
+        svgRoot = svg;
+        mazePanel.classList.remove('solved', 'bump');
+        mazePanel.replaceChildren(svg);
+        drawPath();
+    }
+
+    function drawPath() {
+        if (!pathEl) return;
+        const pts = [startPt, ...path.map(centerOf)];
+        if (isGameCompleted) pts.push(exitPt);
+        pathEl.setAttribute('points', toPoints(pts));
+        const head = pts[pts.length - 1];
+        headEl.setAttribute('cx', head.x);
+        headEl.setAttribute('cy', head.y);
+        headEl.classList.toggle('idle', path.length === 1 && !isGameCompleted);
+    }
+
+    function flashBump() {
+        mazePanel.classList.remove('bump');
+        void mazePanel.offsetWidth;
+        mazePanel.classList.add('bump');
+        clearTimeout(bumpTimer);
+        bumpTimer = setTimeout(() => mazePanel.classList.remove('bump'), 350);
+    }
+
+    function pulseStar() {
+        if (!starEl) return;
+        starEl.classList.remove('pulse');
+        void starEl.getBoundingClientRect();
+        starEl.classList.add('pulse');
+        setTimeout(() => starEl && starEl.classList.remove('pulse'), 750);
+    }
+
+    // =====================================================================
+    // LABIRINTO: movimento
+    // =====================================================================
+    const DIRS = {
+        up:    { dr: -1, dc: 0 },
+        down:  { dr: 1,  dc: 0 },
+        left:  { dr: 0,  dc: -1 },
+        right: { dr: 0,  dc: 1 }
+    };
+
+    function canPlay() {
+        return !!maze && !isGameCompleted && !isGameLoading;
+    }
+
+    function isWall(r, c, dir) {
+        if (dir === DIRS.up)    return maze.hWall[r][c];
+        if (dir === DIRS.down)  return maze.hWall[r + 1][c];
+        if (dir === DIRS.left)  return maze.vWall[r][c];
+        return maze.vWall[r][c + 1];
+    }
+
+    // Errore: parete toccata o uscita senza la stella (lo stesso urto si conta una volta sola)
+    function registerHit(key, message) {
+        if (key === blockedKey) return;
+        blockedKey = key;
+        moveCount++;
+        updateCounters();
+        playSound('error');
+        flashBump();
+        if (message) {
+            flashBanner(message);
+            pulseStar();
+        }
+    }
+
+    function collectStar() {
+        starTouched = true;
+        if (starEl) starEl.classList.add('collected');
+        playSound(STAR_SOUND);
+    }
+
+    // Un passo nella direzione indicata. Torna true se il percorso è cambiato.
+    function tryStep(dir, countHit = true) {
+        const head = path[path.length - 1];
+        const nr = head.r + dir.dr;
+        const nc = head.c + dir.dc;
+        const key = `${head.r},${head.c}>${nr},${nc}`;
+
+        if (nr < 0 || nc < 0 || nr >= maze.rows || nc >= maze.cols) {
+            if (countHit) registerHit(key);
+            return false;
+        }
+
+        // Tornare sui propri passi accorcia il percorso
+        const prev = path[path.length - 2];
+        if (prev && prev.r === nr && prev.c === nc) {
+            path.pop();
+            blockedKey = null;
+            drawPath();
+            return true;
+        }
+
+        if (isWall(head.r, head.c, dir)) {
+            if (countHit) registerHit(key);
+            return false;
+        }
+
+        const isExit = nr === maze.exit.r && nc === maze.exit.c;
+        if (isExit && !starTouched) {
+            if (countHit) registerHit(key, MSG_NEED_STAR);
+            return false;
+        }
+
+        path.push({ r: nr, c: nc });
+        blockedKey = null;
+        if (!starTouched && nr === maze.star.r && nc === maze.star.c) collectStar();
+        drawPath();
+        if (isExit) finishRound();
+        return true;
+    }
+
+    // Porta la punta del percorso verso la cella indicata dal puntatore
+    function advanceTo(target) {
+        for (let guard = 0; guard < 12; guard++) {
+            const head = path[path.length - 1];
+            const dr = target.r - head.r;
+            const dc = target.c - head.c;
+            if (dr === 0 && dc === 0) return;
+            const dir = Math.abs(dc) >= Math.abs(dr)
+                ? (dc > 0 ? DIRS.right : DIRS.left)
+                : (dr > 0 ? DIRS.down : DIRS.up);
+            // Un urto conta solo se il puntatore è sulla cella accanto alla punta
+            const adjacent = Math.abs(dr) + Math.abs(dc) === 1;
+            if (!tryStep(dir, adjacent)) return;
+            if (isGameCompleted) return;
+        }
+    }
+
+    // --- Puntatore (mouse, dito, penna) ---
+    function toViewBox(e) {
+        if (!svgRoot) return null;
+        const ctm = svgRoot.getScreenCTM();
+        if (!ctm) return null;
+        const pt = svgRoot.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        return pt.matrixTransform(ctm.inverse());
+    }
+
+    function cellAt(p) {
+        const c = Math.floor((p.x - MX) / CELL);
+        const r = Math.floor((p.y - MY) / CELL);
+        if (r < 0 || c < 0 || r >= maze.rows || c >= maze.cols) return null;
+        return { r, c };
+    }
+
+    mazePanel.addEventListener('pointerdown', (e) => {
+        if (!canPlay()) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const p = toViewBox(e);
+        if (!p) return;
+
+        // Si inizia a trascinare dalla punta del percorso (o dal pallino di entrata)
+        const head = path[path.length - 1];
+        const cell = cellAt(p);
+        const onHead = cell && cell.r === head.r && cell.c === head.c;
+        const onStartDot = path.length === 1 && Math.hypot(p.x - startPt.x, p.y - startPt.y) < 24;
+        if (!onHead && !onStartDot) return;
+
+        dragging = true;
+        blockedKey = null;
+        try { mazePanel.setPointerCapture(e.pointerId); } catch (_) {}
+        e.preventDefault();
+    });
+
+    mazePanel.addEventListener('pointermove', (e) => {
+        if (!dragging || !canPlay()) return;
+        const p = toViewBox(e);
+        if (!p) return;
+        const cell = cellAt(p);
+        if (!cell) return;
+        const head = path[path.length - 1];
+        if (cell.r === head.r && cell.c === head.c) {
+            blockedKey = null;      // il puntatore è tornato sulla punta: un nuovo urto si conta di nuovo
+            return;
+        }
+        advanceTo(cell);
+    });
+
+    const endDrag = () => { dragging = false; blockedKey = null; };
+    mazePanel.addEventListener('pointerup', endDrag);
+    mazePanel.addEventListener('pointercancel', endDrag);
+    mazePanel.addEventListener('lostpointercapture', endDrag);
+    mazePanel.addEventListener('contextmenu', e => e.preventDefault());
+
+    // --- Tastiera (frecce) ---
+    const KEY_DIRS = {
+        ArrowUp: DIRS.up, ArrowDown: DIRS.down, ArrowLeft: DIRS.left, ArrowRight: DIRS.right
+    };
+    document.addEventListener('keydown', (e) => {
+        const dir = KEY_DIRS[e.key];
+        if (!dir || !canPlay()) return;
+        e.preventDefault();
+        tryStep(dir, true);
+    });
+
+    // =====================================================================
+    // Round e caricamento
+    // =====================================================================
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        banner(message);
+    }
+
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        maze = round.maze;
+        path = [{ r: maze.start.r, c: maze.start.c }];
+        starTouched = false;
+        dragging = false;
+        blockedKey = null;
+        isGameCompleted = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        currentInstruction = round.instruction;
+        clearTimeout(bannerTimer);
+        banner(currentInstruction);
+        renderMaze(maze);
+        updateCounters();
+        setOverallProgress(roundIndex);
+        setButtonState('help');
+        startElapsedTimer();
+    }
+
+    async function initGame() {
+        let jsonFile = DEFAULT_JSON;
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            if (isSafe) jsonFile = param;
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            const isText = s => typeof s === 'string' && s.trim() !== '';
+
+            rounds = data.rounds.map(r => {
+                const m = r ? parseMaze(r.maze) : null;
+                if (!m) return null;
+                return {
+                    maze: m,
+                    instruction: isText(r.instruction)
+                        ? r.instruction
+                        : (isText(data.instruction) ? data.instruction : DEFAULT_INSTRUCTION)
+                };
+            }).filter(Boolean);
+
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${jsonFile}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto per vedere il percorso giusto) ---
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (isGameCompleted || isGameLoading) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            playSound('help');
+
+            revealCount++;
+            updateCounters();
+            if (helpEl) helpEl.classList.add('visible');
+        };
+
+        const hideHelp = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            if (helpEl) helpEl.classList.remove('visible');
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            hideHelp(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', () => {
+            if (!isGameCompleted) return;
+            if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+            else showSummaryScreen();
+        });
+    }
+
+    // --- Round concluso: uscita raggiunta dopo aver preso la stella ---
+    async function finishRound() {
+        isGameCompleted = true;
+        dragging = false;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+
+        if (helpEl) helpEl.classList.remove('visible');
+        clearTimeout(bannerTimer);
+        banner(currentInstruction);
+        mazePanel.classList.add('solved');
+        drawPath();      // aggiunge il tratto fino al pallino di uscita
+
+        const isLastRound = roundIndex >= rounds.length - 1;
+
+        results.push({
+            title: `Round ${roundIndex + 1}`,
+            seconds: elapsedSeconds,
+            moves: moveCount,
+            reveals: revealCount,
+            score: computeScore()
+        });
+
+        setOverallProgress(roundIndex + 1);
+        setButtonState(isLastRound ? 'done' : 'next');
+
+        // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
+        let confettiPromise = null;
+        if (isLastRound && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            confettiPromise = (async () => {
+                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+            })().catch(err => console.warn('Confetti animation failed:', err));
+        }
+
+        if (typeof Checkmark !== 'undefined' && exitDotEl) {
+            try {
+                playSound('next_round');
+                await Checkmark.show({ element: exitDotEl, size: 48, rise: 70, duration: 1600 });
+            } catch (err) {
+                console.warn('Checkmark animation failed:', err);
+            }
+        }
+
+        if (confettiPromise) await confettiPromise;
+    }
+
+    initGame();
+});
+</script>
+
+</body>
+</html>
