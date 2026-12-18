@@ -13,12 +13,12 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 
     <style>
-        /* ---------- Pagina a altezza fissa: l'area di gioco occupa lo spazio che resta, senza scroll della pagina ---------- */
-        body { height: 100vh; height: 100dvh; min-height: 0; justify-content: flex-start; }
-        body.summary { height: auto; min-height: 100vh; justify-content: center; }
-        #game-area { flex: 1 1 0; min-height: 0; overflow-y: auto; align-items: flex-start; }
+        /* ---------- L'interfaccia è centrata in verticale (body del foglio di stile); fitLayout() calcola la griglia perché la pagina non scorra ---------- */
+        /* Lo slot ha larghezza fissa (serve a misurarla) e altezza naturale; l'area di gioco si stringe attorno al contenuto */
+        #game-slot { width: 100%; max-width: 1100px; margin-bottom: 14px; display: flex; justify-content: center; }
+        #game-area { width: fit-content; max-width: 100%; min-height: 0; margin: 0; }
 
-        .quiz { width: 100%; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        .quiz { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 
         .field-label {
             margin: 0; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
@@ -41,11 +41,11 @@
         .fig-inner { position: relative; }
         .fig { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 
-        /* Il punto ruota e si specchia insieme alla figura; --d è il suo diametro */
+        /* Il punto ruota e si specchia insieme alla figura. Diametro uguale per tutte le figure (--dot-size, impostato da fitLayout) */
         .fig-inner::after {
             content: ''; position: absolute;
-            top: calc(var(--d) * -0.3); right: calc(var(--d) * -0.3);
-            width: var(--d); height: var(--d); border-radius: 50%;
+            top: calc(var(--dot-size, 12px) * -0.3); right: calc(var(--dot-size, 12px) * -0.3);
+            width: var(--dot-size, 12px); height: var(--dot-size, 12px); border-radius: 50%;
             background: var(--accent); box-shadow: 0 0 0 1.5px var(--border); pointer-events: none;
         }
 
@@ -65,7 +65,10 @@
         .grid-button.missed { background: rgba(16, 185, 129, 0.25); border: 2px dashed var(--grid-btn-selected); }
         .grid-button.dim { opacity: 0.5; }
 
+        #confirm-btn { font-size: 1.2rem; padding: 8px 24px; }
         #confirm-btn:disabled { opacity: 0.45; }
+        /* Dopo la conferma il pulsante si dissolve ma tiene il suo spazio: l'area di gioco non cambia altezza */
+        .quiz .cool-btn.smooth-hidden { position: static; }
 
         @media (max-width: 700px) { .model-panel { --box: 52px; padding: 6px 14px; } }
 
@@ -94,18 +97,20 @@
             <i id="btn-icon" class="fa fa-lightbulb-o"></i>
             <span class="btn-text">Tieni premuto per un aiuto!</span>
         </button>
-        <button id="confirm-btn" class="cool-btn" disabled>
-            <i class="fa fa-check"></i><span class="btn-text">Conferma</span>
-        </button>
     </div>
 
-    <div id="game-area">
-        <div class="quiz">
-            <div class="model-panel" id="model-panel">
-                <p class="field-label">Modello</p>
-                <span id="model-fig"></span>
+    <div id="game-slot">
+        <div id="game-area">
+            <div class="quiz">
+                <div class="model-panel" id="model-panel">
+                    <p class="field-label">Modello</p>
+                    <span id="model-fig"></span>
+                </div>
+                <div class="options-grid" id="options-grid"></div>
+                <button id="confirm-btn" class="cool-btn" disabled>
+                    <i class="fa fa-check"></i><span class="btn-text">Conferma</span>
+                </button>
             </div>
-            <div class="options-grid" id="options-grid"></div>
         </div>
     </div>
 
@@ -134,7 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const MIN_ITEMS = 2, MAX_ITEMS = 24;
     const MIN_SIZE = 0.4;        // scala minima di una figura (1 = massima)
     const LONG_SIDE = 0.82;      // lato lungo della figura rispetto alla cella (lascia spazio alla rotazione)
-    const DOT = 0.27;            // diametro del punto rispetto al lato corto della figura
+    const DOT = 0.15;            // diametro del punto rispetto alla cella: uguale per tutte le figure e per il modello
     const GAP = 10, MIN_CELL = 44, MAX_CELL = 110;
     const SHUFFLE_ROUNDS = true;
     const SHUFFLE_ITEMS  = true;
@@ -150,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Elementi ---
     const $ = id => document.getElementById(id);
-    const gameTitle = $('game-title'), gameArea = $('game-area'), modelEl = $('model-panel'), modelFig = $('model-fig');
+    const gameTitle = $('game-title'), gameArea = $('game-area'), gameSlot = $('game-slot'), modelEl = $('model-panel'), modelFig = $('model-fig');
     const optionsEl = $('options-grid'), actionControls = $('action-controls');
     const revealBtn = $('reveal-btn'), confirmBtn = $('confirm-btn'), btnIcon = $('btn-icon');
     const movesValueEl = $('moves-value'), revealsValueEl = $('reveals-value'), roundValueEl = $('round-value');
@@ -158,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const summaryScreen = $('summary-screen'), summaryTbody = $('summary-tbody'), summaryTotals = $('summary-totals');
     const gameStats = $('game-stats'), progressBar = document.querySelector('.progress-bar-container');
     const progressBarTitle = $('progress-title');
-    const gameElements = [gameArea, gameStats, instructionBanner, progressBar, progressBarTitle, gameTitle, actionControls];
+    const gameElements = [gameSlot, gameStats, instructionBanner, progressBar, progressBarTitle, gameTitle, actionControls];
 
     function playSound(name) { if (typeof safePlay === 'function') safePlay(name); }
 
@@ -268,7 +273,6 @@ document.addEventListener('DOMContentLoaded', () => {
         inner.className = 'fig-inner';
         inner.style.width = (w * 100) + '%';
         inner.style.height = (h * 100) + '%';
-        inner.style.setProperty('--d', `calc(var(--box) * ${(Math.min(w, h) * DOT).toFixed(4)})`);
         inner.style.transform = `rotate(${rotate}deg)` + (mirror ? ' scaleX(-1)' : '');
 
         const img = document.createElement('img');
@@ -286,9 +290,21 @@ document.addEventListener('DOMContentLoaded', () => {
     function fitLayout() {
         const n = options.length;
         if (!n) return;
+        // Spazio disponibile = lo slot (misura fissa) meno padding e bordo dell'area di gioco
         const cs = getComputedStyle(gameArea);
-        const W = gameArea.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        const H = gameArea.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - modelEl.offsetHeight - GAP;
+        const px = p => parseFloat(cs[p]) || 0;
+        const W = gameSlot.clientWidth - px('paddingLeft') - px('paddingRight') - px('borderLeftWidth') - px('borderRightWidth');
+        // Altezza disponibile = finestra meno tutto il resto della pagina (titolo, contatori, banner, controlli, progresso)
+        const bs = getComputedStyle(document.body);
+        let used = parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom) + parseFloat(getComputedStyle(gameSlot).marginBottom);
+        for (const el of document.body.children) {
+            if (el === gameSlot) continue;
+            const ecs = getComputedStyle(el);
+            if (ecs.display === 'none' || ecs.position === 'absolute') continue;
+            used += el.offsetHeight + parseFloat(ecs.marginTop) + parseFloat(ecs.marginBottom);
+        }
+        const H = window.innerHeight - used - px('paddingTop') - px('paddingBottom') - px('borderTopWidth') - px('borderBottomWidth')
+                  - modelEl.offsetHeight - confirmBtn.offsetHeight - 2 * GAP;
         if (W <= 0 || H <= 0) return;
 
         let best = { cols: 1, s: 0 };
@@ -300,6 +316,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const s = Math.max(MIN_CELL, Math.min(MAX_CELL, Math.floor(best.s)));
         optionsEl.style.gridTemplateColumns = `repeat(${best.cols}, ${s}px)`;
         optionsEl.style.setProperty('--cell', s + 'px');
+        // Un solo diametro per tutti i punti (anche quello del modello)
+        gameArea.style.setProperty('--dot-size', Math.max(8, Math.round((s - 12) * DOT)) + 'px');
     }
 
     function renderOptions(round) {
@@ -447,7 +465,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitLayout).observe(gameArea);
     window.addEventListener('resize', fitLayout);
 
     // --- Aiuto: tieni premuto per vedere le figure corrette ---

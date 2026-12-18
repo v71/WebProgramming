@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Percorso sulla mappa</title>
+
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* Lo slot ha larghezza fissa e altezza naturale; l'area di gioco si stringe attorno al contenuto.
+           fitLayout() calcola la dimensione delle celle perché la pagina non scorra. */
+        #game-slot { width: 100%; max-width: 1100px; margin-bottom: 14px; display: flex; justify-content: center; }
+        #game-area { width: fit-content; max-width: 100%; min-height: 0; margin: 0; }
+        .quiz { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+        /* ---------- Mappa ---------- */
+        .map { position: relative; display: grid; gap: 3px; padding: 3px; background: rgba(255, 255, 255, 0.35); border-radius: 6px; }
+        .cell {
+            position: relative; display: flex; align-items: center; justify-content: center;
+            padding: 2px; margin: 0; border: 0; border-radius: 0; font: inherit;
+            background: var(--summary-background); color: var(--text); cursor: default;
+        }
+        .cell.can { cursor: pointer; }
+        .cell.can:hover { background: var(--grid-btn-hovered); }
+        .cell.on-path { background: #6b52b8; }
+        .cell.head { box-shadow: inset 0 0 0 3px var(--accent); }
+
+        /* Luoghi: sopra la linea del percorso (che sta nello svg, z-index 1) */
+        .place {
+            position: relative; z-index: 2; max-width: 94%; padding: 2px 6px;
+            font-size: clamp(9px, calc(var(--cell, 80px) * 0.17), 16px); font-weight: 700; line-height: 1.1; text-align: center;
+            overflow-wrap: anywhere; color: var(--text);
+            background: var(--game-area-background); border: 2px solid var(--text); border-radius: 12px;
+        }
+        .place.ok  { border-color: var(--grid-btn-selected); background: #0b6b4c; }
+        .place.bad { border-color: var(--wrong); background: #7a1f1f; }
+
+        .map-svg { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+        .map-svg polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        .map-svg .path { stroke: var(--accent); }
+        .map-svg .head-dot { fill: var(--accent); stroke: var(--border); stroke-width: 1.5; }
+        .map-svg .ghost { stroke: var(--grid-btn-selected); stroke-dasharray: 8 6; opacity: 0; transition: opacity 0.25s ease; }
+        .map-svg .ghost.on { opacity: 0.9; }
+
+        /* ---------- Pulsanti nell'area di gioco ---------- */
+        .btn-row { display: flex; gap: 12px; justify-content: center; }
+        .btn-row .cool-btn { font-size: 1.2rem; padding: 8px 24px; }
+        .btn-row .cool-btn:disabled { opacity: 0.45; }
+        .btn-row .cool-btn.smooth-hidden { position: static; }
+
+        /* ---------- Riepilogo: percorsi sovrapposti ---------- */
+        .ov-legend { margin: 18px 0 0; font-size: 0.9rem; font-weight: 600; }
+        .lg-exp { color: var(--grid-btn-selected); } .lg-user { color: var(--accent); }
+        .ov-grid { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 12px; }
+        .ov-item { width: 190px; font-size: 0.85rem; }
+        .ov-item p { margin: 4px 0 0; }
+        .ov-svg { display: block; width: 100%; background: var(--summary-background); border: 1px solid var(--border); border-radius: 10px; }
+        .ov-cell { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 2; }
+        .ov-svg polyline { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+        .ov-exp { stroke: var(--grid-btn-selected); stroke-dasharray: 16 12; }
+        .ov-user { stroke: var(--accent); }
+        .ov-lbl { fill: #fff; font-size: 17px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+
+        /* ---------- Pulsante principale (come nel template) ---------- */
+        .cool-btn { font-size: 1.5rem; font-weight: 400; }
+        #reveal-btn .fa, #reveal-btn:hover .fa, #reveal-btn:focus .fa, #reveal-btn:active .fa {
+            font-size: 25px; line-height: 1; color: #fff; transform: none !important; animation: none !important; transition: none !important;
+        }
+    </style>
+</head>
+
+<body>
+    <h1 id="game-title">Percorso sulla mappa</h1>
+
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <div id="instruction-banner" aria-live="polite">Caricamento...</div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Tieni premuto per un aiuto!</span>
+        </button>
+    </div>
+
+    <div id="game-slot">
+        <div id="game-area">
+            <div class="quiz">
+                <div class="map" id="map"></div>
+                <div class="btn-row" id="btn-row">
+                    <button id="undo-btn" class="cool-btn" disabled>
+                        <i class="fa fa-undo"></i><span class="btn-text">Annulla</span>
+                    </button>
+                    <button id="confirm-btn" class="cool-btn" disabled>
+                        <i class="fa fa-check"></i><span class="btn-text">Conferma</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h1 id="progress-title">Progresso</h1>
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr><th>Round</th><th>Tempo</th><th>Mosse</th><th>Aiuti</th><th>Punti</th></tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+        <p class="ov-legend"><span class="lg-exp">Percorso di riferimento</span> · <span class="lg-user">Il tuo percorso</span></p>
+        <div class="ov-grid" id="summary-overlays"></div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'set-1.json';
+    const MAX_SIDE = 8, MAX_NAME = 40;
+    const GAP = 3, MIN_CELL = 36, MAX_CELL = 110;
+    const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];   // niente diagonali
+    const SHUFFLE_ROUNDS = true;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    // --- Stato ---
+    let rounds = [], roundIndex = 0, results = [];
+    let round = null, path = [], route = [];
+    let cellEls = [], placeEls = {};
+    let S = 80;                                   // lato di una cella in px
+    let svgEl_ = null, pathLine = null, ghostLine = null, headDot = null;
+    let startTime = 0, elapsedSeconds = 0, elapsedTimerInterval = null;
+    let isGameCompleted = false, isGameLoading = true;
+    let moveCount = 0, revealCount = 0;
+
+    // --- Elementi ---
+    const $ = id => document.getElementById(id);
+    const gameTitle = $('game-title'), gameArea = $('game-area'), gameSlot = $('game-slot'), mapEl = $('map'), btnRow = $('btn-row');
+    const actionControls = $('action-controls'), revealBtn = $('reveal-btn'), undoBtn = $('undo-btn'), confirmBtn = $('confirm-btn');
+    const btnIcon = $('btn-icon'), movesValueEl = $('moves-value'), revealsValueEl = $('reveals-value'), roundValueEl = $('round-value');
+    const progressBarFill = $('progress-bar-fill'), instructionBanner = $('instruction-banner'), timeValueEl = $('time-value');
+    const summaryScreen = $('summary-screen'), summaryTbody = $('summary-tbody'), summaryTotals = $('summary-totals');
+    const summaryOverlays = $('summary-overlays');
+    const gameStats = $('game-stats'), progressBar = document.querySelector('.progress-bar-container'), progressBarTitle = $('progress-title');
+    const gameElements = [gameSlot, gameStats, instructionBanner, progressBar, progressBarTitle, gameTitle, actionControls];
+
+    function playSound(name) { if (typeof safePlay === 'function') safePlay(name); }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+    // --- Pulsante principale ---
+    const BUTTON_STATES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const BUTTON_ICONS = Object.values(BUTTON_STATES).map(s => s.icon);
+
+    function setButtonState(mode) {
+        const state = BUTTON_STATES[mode];
+        btnIcon.classList.remove(...BUTTON_ICONS);
+        btnIcon.classList.add(state.icon);
+        revealBtn.querySelector('.btn-text').textContent = state.text;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => { if (el) el.style.display = visible ? '' : 'none'; });
+        summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Timer ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        timeValueEl.textContent = elapsedSeconds + 's';
+    }
+    function stopElapsedTimer() { clearInterval(elapsedTimerInterval); elapsedTimerInterval = null; }
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Percorso di riferimento: tratti più brevi (BFS) tra i luoghi, senza ripassare dalle celle già usate ---
+    function bfs(rows, cols, from, to, blocked) {
+        const key = (r, c) => r * cols + c;
+        const prev = new Map([[key(from[0], from[1]), null]]);
+        const queue = [from];
+        while (queue.length) {
+            const [r, c] = queue.shift();
+            if (r === to[0] && c === to[1]) {
+                const out = [];
+                for (let k = key(r, c); k !== null; k = prev.get(k)) out.push([Math.floor(k / cols), k % cols]);
+                return out.reverse();
+            }
+            for (const [dr, dc] of DIRS) {
+                const nr = r + dr, nc = c + dc;
+                if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
+                const k = key(nr, nc);
+                if (prev.has(k) || blocked.has(k)) continue;
+                prev.set(k, key(r, c));
+                queue.push([nr, nc]);
+            }
+        }
+        return null;
+    }
+
+    function buildRoute(rows, cols, waypoints) {
+        let out = [waypoints[0]];
+        for (let i = 1; i < waypoints.length; i++) {
+            const blocked = new Set(out.slice(0, -1).map(p => p[0] * cols + p[1]));
+            waypoints.slice(i + 1).forEach(w => blocked.add(w[0] * cols + w[1]));
+            const seg = bfs(rows, cols, out[out.length - 1], waypoints[i], blocked);
+            if (!seg) return null;
+            out = out.concat(seg.slice(1));
+        }
+        return out;
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, bold = false) {
+        const td = document.createElement('td');
+        if (bold) { const s = document.createElement('strong'); s.textContent = text; td.appendChild(s); }
+        else td.textContent = text;
+        row.appendChild(td);
+    }
+
+    function svgNode(tag, attrs) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+        return el;
+    }
+
+    function makeOverlay(r) {
+        const svg = svgNode('svg', { viewBox: `0 0 ${r.cols * 100} ${r.rows * 100}`, class: 'ov-svg' });
+        svg.setAttribute('aria-hidden', 'true');
+        for (let y = 0; y < r.rows; y++) for (let x = 0; x < r.cols; x++) {
+            svg.appendChild(svgNode('rect', { class: 'ov-cell', x: x * 100, y: y * 100, width: 100, height: 100 }));
+        }
+        const pts = cells => cells.map(([y, x]) => `${x * 100 + 50},${y * 100 + 50}`).join(' ');
+        svg.appendChild(svgNode('polyline', { class: 'ov-exp', points: pts(r.route) }));
+        svg.appendChild(svgNode('polyline', { class: 'ov-user', points: pts(r.user) }));
+        r.places.forEach(p => {
+            const t = svgNode('text', { class: 'ov-lbl', x: p.c * 100 + 50, y: p.r * 100 + 56 });
+            t.textContent = p.name.length > 10 ? p.name.slice(0, 9) + '…' : p.name;
+            svg.appendChild(t);
+        });
+        return svg;
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        summaryTbody.innerHTML = '';
+        summaryOverlays.innerHTML = '';
+        results.forEach(r => {
+            const row = document.createElement('tr');
+            addCell(row, r.title, true);
+            addCell(row, `${r.seconds}s`);
+            addCell(row, String(r.moves));
+            addCell(row, String(r.reveals));
+            addCell(row, `${r.score}%`, true);
+            summaryTbody.appendChild(row);
+
+            const item = document.createElement('div');
+            item.className = 'ov-item';
+            const cap = document.createElement('p');
+            cap.textContent = `${r.title}: ${r.score}%`;
+            item.append(makeOverlay(r), cap);
+            summaryOverlays.appendChild(item);
+        });
+
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        const avg = results.length ? Math.min(100, Math.max(0, Math.round(sum('score') / results.length))) : 0;
+        summaryTotals.innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('reveals')}</strong></div>
+            <div>Punti: <strong>${avg}%</strong></div>
+        `;
+    }
+
+    // --- Interfaccia ---
+    function updateCounters() {
+        movesValueEl.textContent = moveCount;
+        revealsValueEl.textContent = revealCount;
+        roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+    function setOverallProgress(done) {
+        progressBarFill.style.width = (rounds.length ? (done / rounds.length) * 100 : 0) + '%';
+    }
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        instructionBanner.textContent = message;
+    }
+
+    // --- Mappa ---
+    const center = (r, c) => [GAP + c * (S + GAP) + S / 2, GAP + r * (S + GAP) + S / 2];
+    const toPoints = cells => cells.map(([r, c]) => center(r, c).join(',')).join(' ');
+
+    function renderMap() {
+        mapEl.replaceChildren();
+        cellEls = [];
+        placeEls = {};
+        for (let r = 0; r < round.rows; r++) for (let c = 0; c < round.cols; c++) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'cell';
+            b.setAttribute('aria-label', `Riga ${r + 1}, colonna ${c + 1}`);
+            b.addEventListener('click', () => handleCell(r, c));
+            mapEl.appendChild(b);
+            cellEls.push(b);
+        }
+        round.places.forEach(p => {
+            const span = document.createElement('span');
+            span.className = 'place';
+            span.textContent = p.name;
+            cellEls[p.r * round.cols + p.c].appendChild(span);
+            placeEls[p.name] = span;
+        });
+
+        svgEl_ = svgNode('svg', { class: 'map-svg' });
+        svgEl_.setAttribute('aria-hidden', 'true');
+        ghostLine = svgNode('polyline', { class: 'ghost' });
+        pathLine = svgNode('polyline', { class: 'path' });
+        headDot = svgNode('circle', { class: 'head-dot' });
+        svgEl_.append(ghostLine, pathLine, headDot);
+        mapEl.appendChild(svgEl_);
+    }
+
+    function drawOverlay() {
+        if (!svgEl_) return;
+        const w = round.cols * S + (round.cols + 1) * GAP, h = round.rows * S + (round.rows + 1) * GAP;
+        svgEl_.setAttribute('width', w);
+        svgEl_.setAttribute('height', h);
+        svgEl_.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        ghostLine.setAttribute('points', toPoints(route));
+        ghostLine.setAttribute('stroke-width', S * 0.14);
+        pathLine.setAttribute('points', toPoints(path));
+        pathLine.setAttribute('stroke-width', S * 0.2);
+        const [hx, hy] = center(...path[path.length - 1]);
+        headDot.setAttribute('cx', hx);
+        headDot.setAttribute('cy', hy);
+        headDot.setAttribute('r', S * 0.13);
+    }
+
+    function updateUI() {
+        const n = path.length, head = path[n - 1];
+        cellEls.forEach((el, i) => {
+            const r = Math.floor(i / round.cols), c = i % round.cols;
+            const onPath = path.some(p => p[0] === r && p[1] === c);
+            const isNeighbour = Math.abs(head[0] - r) + Math.abs(head[1] - c) === 1;
+            const isBack = n > 1 && same(path[n - 2], [r, c]);
+            el.classList.toggle('on-path', onPath);
+            el.classList.toggle('head', r === head[0] && c === head[1]);
+            el.classList.toggle('can', !isGameCompleted && ((isNeighbour && !onPath) || isBack));
+        });
+        undoBtn.disabled = isGameCompleted || n < 2;
+        confirmBtn.disabled = isGameCompleted || n < 2;
+        updateCounters();
+        drawOverlay();
+    }
+
+    // Colonne/righe fisse: si sceglie solo il lato della cella più grande che entra nello spazio libero
+    function fitLayout() {
+        if (!round) return;
+        const cs = getComputedStyle(gameArea);
+        const px = p => parseFloat(cs[p]) || 0;
+        const W = gameSlot.clientWidth - px('paddingLeft') - px('paddingRight') - px('borderLeftWidth') - px('borderRightWidth');
+
+        const bs = getComputedStyle(document.body);
+        let used = parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom) + parseFloat(getComputedStyle(gameSlot).marginBottom);
+        for (const el of document.body.children) {
+            if (el === gameSlot) continue;
+            const ecs = getComputedStyle(el);
+            if (ecs.display === 'none' || ecs.position === 'absolute') continue;
+            used += el.offsetHeight + parseFloat(ecs.marginTop) + parseFloat(ecs.marginBottom);
+        }
+        const H = window.innerHeight - used - px('paddingTop') - px('paddingBottom') - px('borderTopWidth') - px('borderBottomWidth')
+                  - btnRow.offsetHeight - 10;
+        if (W <= 0 || H <= 0) return;
+
+        const { rows, cols } = round;
+        const s = Math.min((W - (cols + 1) * GAP) / cols, (H - (rows + 1) * GAP) / rows);
+        S = Math.max(MIN_CELL, Math.min(MAX_CELL, Math.floor(s)));
+        mapEl.style.gridTemplateColumns = `repeat(${cols}, ${S}px)`;
+        mapEl.style.gridAutoRows = `${S}px`;
+        mapEl.style.setProperty('--cell', S + 'px');
+        drawOverlay();
+    }
+    window.addEventListener('resize', fitLayout);
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        round = rounds[roundIndex];
+        route = buildRoute(round.rows, round.cols, [round.start, ...round.via.map(n => round.cellOf[n]), round.end]);
+        path = [round.cellOf[round.startName]];
+        isGameCompleted = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        instructionBanner.textContent = round.instruction;
+        renderMap();
+        fitLayout();
+        updateUI();
+        setOverallProgress(roundIndex);
+        setButtonState('help');
+        btnRow.querySelectorAll('.cool-btn').forEach(b => b.classList.remove('smooth-hidden'));
+        startElapsedTimer();
+    }
+
+    function buildInstruction(r) {
+        const q = n => `«${n}»`;
+        const v = r.via;
+        let txt = `Sulla cartina, traccia un percorso continuo da ${q(r.startName)} a ${q(r.endName)}`;
+        if (v.length === 1) txt += `, passando per ${q(v[0])}`;
+        else if (v.length === 2) txt += `, passando per ${q(v[0])} prima di ${q(v[1])}`;
+        else if (v.length > 2) txt += `, passando per ${v.map(q).join(', poi ')}`;
+        return txt + '.';
+    }
+
+    async function initGame() {
+        let jsonFile = DEFAULT_JSON;
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..') && !param.includes('//') && !param.startsWith('/');
+            if (isSafe) jsonFile = param;
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            const isText = s => typeof s === 'string' && s.trim() !== '';
+            const isSide = n => Number.isInteger(n) && n >= 2 && n <= MAX_SIDE;
+
+            // Un round valido ha una mappa, luoghi in celle diverse e un percorso di riferimento possibile
+            const parseRound = r => {
+                if (!r || !isSide(r.rows) || !isSide(r.cols)) return null;
+                if (!r.places || typeof r.places !== 'object' || Array.isArray(r.places)) return null;
+                const names = Object.keys(r.places);
+                const cellOf = {}, used = new Set();
+                for (const n of names) {
+                    const p = r.places[n];
+                    if (!isText(n) || n.length > MAX_NAME || !Array.isArray(p) || p.length !== 2) return null;
+                    if (!p.every(Number.isInteger) || p[0] < 0 || p[0] >= r.rows || p[1] < 0 || p[1] >= r.cols) return null;
+                    if (used.has(p.join(','))) return null;
+                    used.add(p.join(','));
+                    cellOf[n] = p;
+                }
+                const via = r.via === undefined ? [] : r.via;
+                if (!Array.isArray(via)) return null;
+                const seq = [r.start, ...via, r.end];
+                if (!seq.every(n => typeof n === 'string' && Object.prototype.hasOwnProperty.call(cellOf, n))) return null;
+                if (new Set(seq).size !== seq.length) return null;
+                if (!buildRoute(r.rows, r.cols, seq.map(n => cellOf[n]))) return null;
+
+                const out = {
+                    rows: r.rows, cols: r.cols, cellOf,
+                    places: names.map(n => ({ name: n, r: cellOf[n][0], c: cellOf[n][1] })),
+                    startName: r.start, endName: r.end, via,
+                    start: cellOf[r.start], end: cellOf[r.end]
+                };
+                out.instruction = isText(r.instruction) ? r.instruction : buildInstruction({ ...out, via });
+                return out;
+            };
+
+            rounds = data.rounds.map(parseRound).filter(Boolean);
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) { showLoadError('Nessun round valido.'); return; }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (data.title) gameTitle.textContent = data.title;
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+            fitLayout();
+        } catch (err) {
+            console.error(`Could not load ${jsonFile}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto: tieni premuto per vedere un percorso valido ---
+    let helpActive = false;
+    const startHelp = (e) => {
+        if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+        if (helpActive || isGameCompleted || isGameLoading) return;
+        helpActive = true;
+        if (e && e.pointerId !== undefined) { try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {} }
+        playSound('help');
+        revealCount++;
+        updateCounters();
+        ghostLine.classList.add('on');
+    };
+    const endHelp = (e) => {
+        helpActive = false;
+        if (e && e.pointerId !== undefined) { try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {} }
+        if (ghostLine && !isGameCompleted) ghostLine.classList.remove('on');
+    };
+
+    revealBtn.addEventListener('pointerdown', startHelp);
+    revealBtn.addEventListener('pointerup', endHelp);
+    revealBtn.addEventListener('pointerleave', endHelp);
+    revealBtn.addEventListener('pointercancel', endHelp);
+    revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+    revealBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e); });
+    revealBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') endHelp(e); });
+    revealBtn.addEventListener('blur', endHelp);
+    revealBtn.addEventListener('click', () => {
+        if (!isGameCompleted) return;
+        if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+        else showSummaryScreen();
+    });
+
+    // --- Tracciare il percorso: solo celle adiacenti (niente diagonali), senza ripassare; click sulla cella precedente = indietro ---
+    function stepBack() {
+        if (isGameCompleted || isGameLoading || path.length < 2) return;
+        path.pop();
+        moveCount++;
+        updateUI();
+    }
+
+    function handleCell(r, c) {
+        if (isGameCompleted || isGameLoading) return;
+        const n = path.length, head = path[n - 1];
+        if (n > 1 && same(path[n - 2], [r, c])) { stepBack(); return; }
+        if (Math.abs(head[0] - r) + Math.abs(head[1] - c) !== 1) return;
+        if (path.some(p => same(p, [r, c]))) return;
+        path.push([r, c]);
+        moveCount++;
+        updateUI();
+    }
+    undoBtn.addEventListener('click', stepBack);
+
+    // --- Conferma: punteggio = controlli superati / controlli totali ---
+    async function handleConfirm() {
+        if (isGameCompleted || isGameLoading || path.length < 2) return;
+
+        isGameCompleted = true;
+        stopElapsedTimer();
+        syncElapsed();
+
+        const indexOf = name => path.findIndex(p => same(p, round.cellOf[name]));
+        const endOk = same(path[path.length - 1], round.end);
+        const viaIdx = round.via.map(indexOf);
+        const orderApplies = round.via.length >= 2;
+        const orderOk = orderApplies && viaIdx.every((v, i) => v >= 0 && (i === 0 || v > viaIdx[i - 1]));
+
+        const total = 1 + round.via.length + (orderApplies ? 1 : 0);
+        const passed = (endOk ? 1 : 0) + viaIdx.filter(i => i >= 0).length + (orderOk ? 1 : 0);
+        const score = Math.min(100, Math.max(0, Math.round(passed / total * 100)));
+
+        placeEls[round.endName].classList.add(endOk ? 'ok' : 'bad');
+        round.via.forEach((n, i) => placeEls[n].classList.add(viaIdx[i] >= 0 ? 'ok' : 'bad'));
+
+        results.push({
+            title: `Round ${roundIndex + 1}`,
+            seconds: elapsedSeconds, moves: moveCount, reveals: revealCount, score,
+            rows: round.rows, cols: round.cols, places: round.places,
+            user: path.slice(), route: route.slice()
+        });
+
+        btnRow.querySelectorAll('.cool-btn').forEach(b => { b.disabled = true; b.classList.add('smooth-hidden'); });
+        ghostLine.classList.add('on');
+        updateUI();
+        instructionBanner.textContent = `Punteggio del round: ${score}%` + (orderApplies && !orderOk ? ' · Ordine dei luoghi non rispettato' : '');
+
+        const isLastRound = roundIndex >= rounds.length - 1;
+        setOverallProgress(roundIndex + 1);
+        setButtonState(isLastRound ? 'done' : 'next');
+
+        let confettiPromise = null;
+        if (isLastRound && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            confettiPromise = (async () => {
+                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+            })().catch(err => console.warn('Confetti animation failed:', err));
+        }
+
+        if (score === 100 && typeof Checkmark !== 'undefined') {
+            try {
+                playSound('next_round');
+                await Checkmark.show({ element: placeEls[round.endName], size: 48, rise: 70, duration: 1600 });
+            } catch (err) {
+                console.warn('Checkmark animation failed:', err);
+            }
+        } else if (score < 100) {
+            playSound('error');
+        }
+
+        if (confettiPromise) await confettiPromise;
+    }
+    confirmBtn.addEventListener('click', handleConfirm);
+
+    initGame();
+});
+</script>
+</body>
+</html>
