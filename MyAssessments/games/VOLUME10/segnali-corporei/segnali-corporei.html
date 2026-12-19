@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Segnali corporei</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* =========================================================
+           LAYOUT COMPATTO: tutta la pagina deve stare in una schermata
+           ========================================================= */
+        body { padding: 10px 12px 16px; }
+        h1 { font-size: 2.3rem; margin: 0 0 6px; }
+        #progress-title { font-size: 2.3rem; margin: 0 0 6px; }
+        #game-stats { margin: 0 0 8px; padding: 6px 16px; font-size: 0.95rem; }
+        #instruction-banner {
+            margin: 0 0 8px;
+            padding: 6px 18px;
+            font-size: 0.95rem;
+            border-radius: 22px;
+        }
+        .controls { margin-bottom: 8px; min-height: 44px; }
+        .progress-bar-container { height: 10px; margin-bottom: 6px; }
+
+        /* ---------- Area di gioco ---------- */
+        #game-area {
+            max-height: 450px;
+            min-height: 0;
+            margin-bottom: 8px;
+            padding: 14px 18px;
+            overflow-y: auto;
+            align-items: flex-start;
+        }
+
+        .quiz {
+            width: 100%;
+            margin: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .field-label {
+            display: block;
+            margin: 0;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        #personal-label { margin-top: 4px; }
+
+        /* ---------- Segnali (2 colonne) ---------- */
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-auto-rows: 1fr;
+            gap: 8px 12px;
+        }
+
+        .grid-button.signal-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 42px;
+            padding: 5px 12px;
+            text-align: left;
+            font-size: 1rem;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        .grid-button.signal-btn:hover { transform: translateY(-2px); }
+
+        .sig-box {
+            flex: 0 0 auto;
+            width: 22px;
+            height: 22px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #fff;
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.25);
+        }
+
+        .sig-box::after {
+            font-family: FontAwesome;
+            font-size: 13px;
+            line-height: 1;
+            color: #fff;
+            text-shadow: none;
+        }
+
+        .sig-letter {
+            flex: 0 0 auto;
+            width: 16px;
+            text-align: center;
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+
+        .sig-text { overflow-wrap: anywhere; }
+
+        /* Selezionato (prima della verifica) */
+        .grid-button.signal-btn.picked {
+            background: var(--grid-btn-hovered);
+            border-color: var(--accent);
+        }
+        .signal-btn.picked .sig-box::after { content: "\f00c"; }
+
+        /* Aiuto (tieni premuto) */
+        .grid-button.signal-btn.help-correct {
+            background: var(--grid-btn-help);
+            border-color: var(--grid-btn-help-border-color);
+        }
+
+        /* Esito dopo la verifica: solo i segnali scelti vengono colorati */
+        .grid-button.signal-btn.locked {
+            pointer-events: none;
+            cursor: default;
+            transform: none;
+        }
+        .grid-button.signal-btn.locked:not(.sig-correct):not(.sig-wrong) { opacity: 0.6; }
+
+        .grid-button.signal-btn.sig-correct {
+            background: var(--grid-btn-selected);
+            border-color: #fff;
+            opacity: 1;
+        }
+        .grid-button.signal-btn.sig-wrong {
+            background: var(--wrong);
+            border-color: #fff;
+            opacity: 1;
+        }
+        .signal-btn.sig-wrong .sig-box::after { content: "\f00d"; }
+
+        /* ---------- Segnale personale ---------- */
+        .personal-input {
+            width: 100%;
+            padding: 8px 14px;
+            font-family: inherit;
+            font-size: 1rem;
+            color: var(--text);
+            background: rgba(0, 0, 0, 0.25);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+        .personal-input:focus { border-color: var(--accent); }
+        .personal-input::placeholder { color: var(--text-dim); }
+        .personal-input:read-only { opacity: 0.75; }
+
+        /* ---------- Pulsanti principali ---------- */
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 8px 22px;
+            font-size: 1.15rem;
+            font-weight: 400;
+        }
+
+        .cool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        /* Riga del pulsante Verifica: mantiene l'altezza anche quando il pulsante si nasconde */
+        .check-row {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 42px;
+        }
+        .check-row .cool-btn { padding: 6px 22px; }
+
+        /* Icone dei pulsanti: contorno sottile, ferme in hover/focus/active */
+        #reveal-btn .fa, #reveal-btn:hover .fa, #reveal-btn:focus .fa, #reveal-btn:active .fa,
+        #check-btn .fa,  #check-btn:hover .fa,  #check-btn:focus .fa,  #check-btn:active .fa {
+            font-size: 20px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+
+        /* ---------- Riepilogo ---------- */
+        #summary-screen { max-width: 860px; padding: 24px; }
+        .summary-table th, .summary-table td { padding: 8px 10px; font-size: 0.95rem; }
+        .summary-table td.personal { overflow-wrap: anywhere; }
+
+        /* ---------- Schermi piccoli ---------- */
+        @media (max-width: 700px) {
+            h1, #progress-title { font-size: 1.4rem; }
+            #game-area { padding: 12px; }
+            .cool-btn { font-size: 1rem; padding: 8px 16px; }
+        }
+
+        @media (max-width: 560px) {
+            .options-grid { grid-template-columns: 1fr; gap: 6px; }
+            .grid-button.signal-btn { min-height: 38px; font-size: 0.95rem; padding: 4px 10px; }
+            .summary-table th, .summary-table td { padding: 6px 4px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Segnali corporei</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (segnali generati da JS) -->
+    <div id="game-area">
+        <div class="quiz">
+            <p class="field-label" id="list-label">Elenco di segnali corporei</p>
+            <div class="options-grid" id="options-grid"></div>
+            <label class="field-label" id="personal-label" for="personal-input">Un segnale personale che riconosco</label>
+            <input type="text" id="personal-input" class="personal-input" maxlength="60"
+                   autocomplete="off" placeholder="Scrivi qui un segnale che riconosci in te">
+            <div class="check-row">
+                <button id="check-btn" class="cool-btn" disabled>
+                    <i class="fa fa-check-square-o"></i>
+                    <span class="btn-text">Verifica</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Emozione</th>
+                    <th>Tempo</th>
+                    <th>Mosse</th>
+                    <th>Aiuti</th>
+                    <th>Il mio segnale</th>
+                    <th>Punti</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'set-1.json';
+    const DEFAULT_INSTRUCTION = 'Segna quali segnali corporei possono comparire quando una persona sente «{emotion}» e scrivi un segnale personale che riconosci in te stesso.';
+    const DEFAULT_PERSONAL_LABEL = 'Un segnale personale che riconosco';
+    const LETTERS = 'ABCDEFGHIJKL'.split('');
+    const MAX_SIGNALS = LETTERS.length;
+    const MIN_PERSONAL_CHARS = 2;
+
+    const SHUFFLE_ROUNDS  = true;   // false = round nell'ordine del file
+    const SHUFFLE_SIGNALS = true;   // false = segnali nell'ordine del file
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let currentRound = null;
+    let signals = [];        // [{text, correct}]
+    let signalBtns = [];
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let isChecked = false;
+    let isGameLoading = true;
+    let moveCount = 0;
+    let revealCount = 0;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const listLabel = document.getElementById('list-label');
+    const personalLabel = document.getElementById('personal-label');
+    const personalInput = document.getElementById('personal-input');
+    const optionsEl = document.getElementById('options-grid');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const checkBtn = document.getElementById('check-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const movesValueEl = document.getElementById('moves-value');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // --- Suoni (non blocca il gioco se sound.js manca) ---
+    function playSound(name) {
+        if (typeof safePlay === 'function') safePlay(name);
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function capitalize(s) {
+        return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    // --- Pulsante principale (aiuto / prossimo / fatto) ---
+    const BUTTON_STATES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Clicca qui per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const BUTTON_ICONS = Object.values(BUTTON_STATES).map(s => s.icon);
+
+    function setButtonState(mode) {
+        const state = BUTTON_STATES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...BUTTON_ICONS);
+            btnIcon.classList.add(state.icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = state.text;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio del round: (giusti - sbagliati) / totale giusti, limitato a 0-100 ---
+    function computePercent(correctPicks, wrongPicks, totalCorrect) {
+        if (totalCorrect <= 0) return 0;
+        const pct = Math.round(((correctPicks - wrongPicks) / totalCorrect) * 100);
+        return Math.max(0, Math.min(100, pct));
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, bold = false, className = '') {
+        const td = document.createElement('td');
+        if (className) td.className = className;
+        if (bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        if (summaryTbody) {
+            summaryTbody.innerHTML = '';
+            results.forEach(r => {
+                const row = document.createElement('tr');
+                addCell(row, capitalize(r.label), true);
+                addCell(row, `${r.seconds}s`);
+                addCell(row, String(r.moves));
+                addCell(row, String(r.reveals));
+                addCell(row, r.personal, false, 'personal');
+                addCell(row, `${r.score}%`, true);
+                summaryTbody.appendChild(row);
+            });
+        }
+
+        if (summaryTotals) {
+            const sum = key => results.reduce((t, r) => t + r[key], 0);
+            const average = results.length
+                ? Math.max(0, Math.min(100, Math.round(sum('score') / results.length)))
+                : 0;
+            summaryTotals.innerHTML = `
+                <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+                <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+                <div>Aiuti Totali: <strong>${sum('reveals')}</strong></div>
+                <div>Punteggio: <strong>${average}%</strong></div>
+            `;
+        }
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (movesValueEl) movesValueEl.textContent = moveCount;
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    function pickedCount() {
+        return signalBtns.filter(b => b.classList.contains('picked')).length;
+    }
+
+    function canCheck() {
+        return pickedCount() > 0 && personalInput.value.trim().length >= MIN_PERSONAL_CHARS;
+    }
+
+    function updateCheckEnabled() {
+        checkBtn.disabled = isChecked || isGameLoading || !canCheck();
+    }
+
+    function renderSignals() {
+        optionsEl.innerHTML = '';
+        signalBtns = signals.map((sig, i) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'grid-button signal-btn';
+            btn.setAttribute('aria-pressed', 'false');
+
+            const box = document.createElement('span');
+            box.className = 'sig-box';
+            box.setAttribute('aria-hidden', 'true');
+
+            const letter = document.createElement('span');
+            letter.className = 'sig-letter';
+            letter.textContent = LETTERS[i];
+            letter.setAttribute('aria-hidden', 'true');
+
+            const text = document.createElement('span');
+            text.className = 'sig-text';
+            text.textContent = sig.text;
+
+            btn.append(box, letter, text);
+            btn.addEventListener('click', () => toggleSignal(i));
+            optionsEl.appendChild(btn);
+            return btn;
+        });
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        if (instructionBanner) instructionBanner.textContent = message;
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        currentRound = rounds[roundIndex];
+
+        signals = currentRound.signals.map(s => ({ text: s.text, correct: s.correct }));
+        if (SHUFFLE_SIGNALS) shuffle(signals);
+
+        isChecked = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        if (instructionBanner) instructionBanner.textContent = currentRound.instruction;
+        listLabel.textContent = `Elenco di segnali corporei: ${currentRound.emotion}`;
+        personalLabel.textContent = currentRound.personalLabel;
+        personalInput.value = '';
+        personalInput.readOnly = false;
+        checkBtn.classList.remove('smooth-hidden');
+
+        renderSignals();
+        updateCounters();
+        setOverallProgress(roundIndex);
+        setButtonState('help');
+        updateCheckEnabled();
+        startElapsedTimer();
+    }
+
+    async function initGame() {
+        let jsonFile = DEFAULT_JSON;
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            if (isSafe) jsonFile = param;
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            const isText = s => typeof s === 'string' && s.trim() !== '';
+
+            const isValidRound = r =>
+                r &&
+                isText(r.emotion) &&
+                Array.isArray(r.signals) &&
+                r.signals.length >= 2 && r.signals.length <= MAX_SIGNALS &&
+                r.signals.every(s => s && isText(s.text) && typeof s.correct === 'boolean') &&
+                r.signals.some(s => s.correct);
+
+            rounds = data.rounds.filter(isValidRound).map(r => {
+                const template = isText(r.instruction)
+                    ? r.instruction
+                    : (isText(data.instruction) ? data.instruction : DEFAULT_INSTRUCTION);
+                return {
+                    emotion: r.emotion.trim(),
+                    signals: r.signals.map(s => ({ text: s.text.trim(), correct: s.correct })),
+                    personalLabel: isText(r.personalLabel) ? r.personalLabel : DEFAULT_PERSONAL_LABEL,
+                    instruction: template.split('{emotion}').join(r.emotion.trim())
+                };
+            });
+
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+            updateCheckEnabled();
+        } catch (err) {
+            console.error(`Could not load ${jsonFile}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto per vedere i segnali corretti) ---
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (isChecked || isGameLoading) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            playSound('help');
+
+            revealCount++;
+            updateCounters();
+            signals.forEach((sig, i) => {
+                if (sig.correct) signalBtns[i].classList.add('help-correct');
+            });
+        };
+
+        const hideHelp = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            signalBtns.forEach(btn => btn.classList.remove('help-correct'));
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            hideHelp(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', () => {
+            if (!isChecked) return;
+            if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+            else showSummaryScreen();
+        });
+    }
+
+    // --- Selezione / deselezione di un segnale ---
+    function toggleSignal(index) {
+        if (isChecked || isGameLoading) return;
+        const btn = signalBtns[index];
+        if (!btn) return;
+
+        const on = !btn.classList.contains('picked');
+        btn.classList.toggle('picked', on);
+        btn.setAttribute('aria-pressed', String(on));
+
+        moveCount++;
+        updateCounters();
+        updateCheckEnabled();
+    }
+
+    personalInput.addEventListener('input', updateCheckEnabled);
+    personalInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !checkBtn.disabled) handleCheck();
+    });
+
+    // --- Verifica ---
+    async function handleCheck() {
+        if (isChecked || isGameLoading || !canCheck()) return;
+
+        isChecked = true;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+
+        let correctPicks = 0;
+        let wrongPicks = 0;
+        const totalCorrect = signals.filter(s => s.correct).length;
+
+        signalBtns.forEach((btn, i) => {
+            btn.classList.remove('help-correct');
+            btn.classList.add('locked');
+            if (btn.classList.contains('picked')) {
+                if (signals[i].correct) {
+                    correctPicks++;
+                    btn.classList.add('sig-correct');
+                } else {
+                    wrongPicks++;
+                    btn.classList.add('sig-wrong');
+                }
+            }
+            // I segnali non scelti non vengono evidenziati: le risposte non si rivelano
+        });
+
+        const missed = totalCorrect - correctPicks;
+        const score = computePercent(correctPicks, wrongPicks, totalCorrect);
+        const isLastRound = roundIndex >= rounds.length - 1;
+
+        personalInput.readOnly = true;
+        checkBtn.disabled = true;
+        checkBtn.classList.add('smooth-hidden');
+
+        results.push({
+            label: currentRound.emotion,
+            seconds: elapsedSeconds,
+            moves: moveCount,
+            reveals: revealCount,
+            personal: personalInput.value.trim(),
+            score
+        });
+
+        if (instructionBanner) {
+            let msg = `Hai trovato ${correctPicks} segnali su ${totalCorrect}.`;
+            if (wrongPicks > 0) msg += ` Errati: ${wrongPicks}.`;
+            if (missed > 0) msg += ` Non trovati: ${missed}.`;
+            instructionBanner.textContent = msg;
+        }
+
+        setOverallProgress(roundIndex + 1);
+        setButtonState(isLastRound ? 'done' : 'next');
+
+        // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
+        const perfect = wrongPicks === 0 && missed === 0;
+
+        let confettiPromise = null;
+        if (isLastRound && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            confettiPromise = (async () => {
+                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+            })().catch(err => console.warn('Confetti animation failed:', err));
+        }
+
+        if (perfect) {
+            if (typeof Checkmark !== 'undefined') {
+                try {
+                    playSound('next_round');
+                    await Checkmark.show({ element: optionsEl, size: 48, rise: 70, duration: 1600 });
+                } catch (err) {
+                    console.warn('Checkmark animation failed:', err);
+                }
+            }
+        } else {
+            playSound('error');
+        }
+
+        if (confettiPromise) await confettiPromise;
+    }
+
+    checkBtn.addEventListener('click', handleCheck);
+
+    initGame();
+});
+</script>
+
+</body>
+</html>

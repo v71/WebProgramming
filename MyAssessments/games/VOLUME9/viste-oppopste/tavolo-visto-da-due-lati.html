@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tavolo visto da due lati</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* ---------- Area di gioco: altezza fissa, contenuto centrato in sicurezza ---------- */
+        #game-area {
+            max-height: 450px;
+            overflow-y: auto;
+            align-items: flex-start;
+        }
+
+        .quiz {
+            width: 100%;
+            margin: auto;               /* centra in verticale senza tagliare l'inizio se c'è scroll */
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* ---------- Vista frontale ---------- */
+        .model-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px 18px 16px;
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            color: var(--text);
+        }
+
+        .field-label {
+            margin: 0;
+            text-align: center;
+            font-size: 1.0rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        /* ---------- Riga di figure (bitmap) ---------- */
+        .shape-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 40px;
+        }
+
+        .fig-wrap {
+            display: block;
+            width: 64px;
+            height: 64px;
+        }
+
+        .fig {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        /* ---------- Alternative ---------- */
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 14px;
+        }
+
+        .grid-button.option-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+            justify-content: center;
+            min-height: 120px;
+            padding: 14px 12px;
+        }
+
+        .option-btn .shape-row { gap: 14px; flex: 1; }
+        .option-btn .fig-wrap { width: 40px; height: 40px; }
+
+        @media (max-width: 700px) {
+            .options-grid { gap: 10px; }
+            .shape-row { gap: 22px; }
+            .fig-wrap { width: 52px; height: 52px; }
+            .option-btn .shape-row { gap: 8px; }
+            .option-btn .fig-wrap { width: 32px; height: 32px; }
+            .grid-button.option-btn { min-height: 100px; padding: 10px 8px; }
+        }
+
+        /* ---------- Pulsante principale (come nel template) ---------- */
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--text);
+            background-color: #4f46e5;
+            border: 2px solid var(--border);
+            border-radius: 99px;
+            cursor: pointer;
+            box-shadow: var(--shadow-lg);
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        /* Icona del pulsante Help: contorno sottile, ferma in hover/focus/active */
+        #reveal-btn .fa,
+        #reveal-btn:hover .fa,
+        #reveal-btn:focus .fa,
+        #reveal-btn:active .fa {
+            font-size: 25px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Tavolo visto da due lati</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (vista frontale e alternative sono generate da JS) -->
+    <div id="game-area">
+        <div class="quiz">
+            <div class="model-panel" id="model-panel"></div>
+            <div class="options-grid" id="options-grid"></div>
+        </div>
+    </div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Round</th>
+                    <th>Tempo</th>
+                    <th>Mosse</th>
+                    <th>Aiuti</th>
+                    <th>Punti</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'set-1.json';
+    const DEFAULT_INSTRUCTION = 'Osserva un tavolo con gli oggetti visto di fronte. Segna quale alternativa mostra correttamente la stessa disposizione vista dal lato opposto.';
+    const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const MAX_WRONG = LETTERS.length - 1;
+    const AUTO_WRONG = 3;           // alternative sbagliate generate se il round non ne indica
+
+    // Bitmap delle figure
+    //   vista frontale  -> ../../images/shapes/<figura>-<colore>.png  (es. triangle-pink.png)
+    //   alternative     -> ../../images/shapes/<figura>.png           (bianca con bordo nero)
+    const IMG_DIR = '../../images/shapes/';
+    const SHAPES = ['circle', 'rectangle', 'triangle', 'romboid'];
+    const COLORS = ['pink', 'green', 'purple'];
+    const frontSrc = (shape, color) => `${IMG_DIR}${shape}-${color}.png`;
+    const plainSrc = shape => `${IMG_DIR}${shape}.png`;
+
+    const SHUFFLE_ROUNDS  = true;   // false = round nell'ordine del file
+    const SHUFFLE_OPTIONS = true;   // false = risposta corretta sempre per prima
+
+    // Parametri del punteggio
+    const SCORING = {
+        start: 100,
+        mistakePenalty: 5,       // per ogni errore
+        revealPenalty: 10,       // per ogni aiuto
+        secondsPerPoint: 2       // ogni N secondi = -1 punto
+    };
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let options = [];        // [{shapes: [id...], correct}]
+    let optionBtns = [];
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let isGameCompleted = false;
+    let isGameLoading = true;
+    let moveCount = 0;
+    let revealCount = 0;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const modelEl = document.getElementById('model-panel');
+    const optionsEl = document.getElementById('options-grid');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const btnIcon = document.getElementById('btn-icon');
+    const movesValueEl = document.getElementById('moves-value');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // --- Suoni (non blocca il gioco se sound.js manca) ---
+    function playSound(name) {
+        if (typeof safePlay === 'function') safePlay(name);
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // Tutte le permutazioni di un array
+    function permutations(arr) {
+        if (arr.length <= 1) return [arr.slice()];
+        const out = [];
+        arr.forEach((item, i) => {
+            const rest = arr.slice(0, i).concat(arr.slice(i + 1));
+            permutations(rest).forEach(p => out.push([item, ...p]));
+        });
+        return out;
+    }
+
+    const orderKey = arr => arr.join('|');
+
+    // --- Pulsante principale (aiuto / prossimo / fatto) ---
+    const BUTTON_STATES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Clicca qui per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const BUTTON_ICONS = Object.values(BUTTON_STATES).map(s => s.icon);
+
+    function setButtonState(mode) {
+        const state = BUTTON_STATES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...BUTTON_ICONS);
+            btnIcon.classList.add(state.icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = state.text;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Punteggio (un solo tentativo corretto per round: ogni mossa in più è un errore) ---
+    function computeScore() {
+        const mistakes = Math.max(0, moveCount - 1);
+        const raw = SCORING.start
+            - mistakes * SCORING.mistakePenalty
+            - revealCount * SCORING.revealPenalty
+            - Math.floor(elapsedSeconds / SCORING.secondsPerPoint);
+        return Math.max(0, raw);
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, bold = false) {
+        const td = document.createElement('td');
+        if (bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        if (summaryTbody) {
+            summaryTbody.innerHTML = '';
+            results.forEach(r => {
+                const row = document.createElement('tr');
+                addCell(row, r.title, true);
+                addCell(row, `${r.seconds}s`);
+                addCell(row, String(r.moves));
+                addCell(row, String(r.reveals));
+                addCell(row, String(r.score), true);
+                summaryTbody.appendChild(row);
+            });
+        }
+
+        if (summaryTotals) {
+            const sum = key => results.reduce((t, r) => t + r[key], 0);
+            summaryTotals.innerHTML = `
+                <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+                <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+                <div>Aiuti Totali: <strong>${sum('reveals')}</strong></div>
+                <div>Punti: <strong>${sum('score')}</strong></div>
+            `;
+        }
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (movesValueEl) movesValueEl.textContent = moveCount;
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    // Una figura (bitmap) dentro un riquadro quadrato di dimensione fissa
+    function makeFigure(src) {
+        const wrap = document.createElement('span');
+        wrap.className = 'fig-wrap';
+        wrap.setAttribute('aria-hidden', 'true');
+
+        const img = document.createElement('img');
+        img.className = 'fig';
+        img.src = src;
+        img.alt = '';
+        img.draggable = false;
+        wrap.appendChild(img);
+        return wrap;
+    }
+
+    function renderModel(round) {
+        const label = document.createElement('p');
+        label.className = 'field-label';
+        label.textContent = 'Vista frontale';
+
+        const row = document.createElement('div');
+        row.className = 'shape-row';
+        round.front.forEach(f => row.appendChild(makeFigure(frontSrc(f.shape, f.color))));
+
+        modelEl.replaceChildren(label, row);
+    }
+
+    function renderOptions() {
+        optionsEl.innerHTML = '';
+        optionBtns = options.map((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'grid-button option-btn';
+            // Nessuna informazione sulla risposta negli attributi
+            btn.setAttribute('aria-label', `Alternativa ${i + 1}`);
+
+            const row = document.createElement('span');
+            row.className = 'shape-row';
+            opt.shapes.forEach(s => row.appendChild(makeFigure(plainSrc(s))));
+
+            btn.append(row);
+            btn.addEventListener('click', () => handlePick(i, btn));
+            optionsEl.appendChild(btn);
+            return btn;
+        });
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        if (instructionBanner) instructionBanner.textContent = message;
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[roundIndex];
+
+        // La risposta corretta è la fila frontale invertita (vista dal lato opposto)
+        options = [
+            { shapes: round.correct, correct: true },
+            ...round.wrong.map(w => ({ shapes: w, correct: false }))
+        ];
+        if (SHUFFLE_OPTIONS) shuffle(options);
+
+        isGameCompleted = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        if (instructionBanner) instructionBanner.textContent = round.instruction;
+        renderModel(round);
+        renderOptions();
+        updateCounters();
+        setOverallProgress(roundIndex);
+        setButtonState('help');
+        startElapsedTimer();
+    }
+
+    function checkImage(src) {
+        return new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => resolve(true);
+            img.onerror = () => resolve(false);
+            img.src = src;
+        });
+    }
+
+    // "triangle-pink" -> {shape: 'triangle', color: 'pink'}, oppure null se non valido
+    function parseFront(item) {
+        if (typeof item !== 'string') return null;
+        const parts = item.trim().split('-');
+        if (parts.length !== 2) return null;
+        const [shape, color] = parts;
+        return SHAPES.includes(shape) && COLORS.includes(color) ? { shape, color } : null;
+    }
+
+    // Valida e normalizza un round; restituisce null se non è valido
+    function buildRound(r, data) {
+        if (!r || !Array.isArray(r.front) || r.front.length < 3 || r.front.length > 4) return null;
+
+        const front = r.front.map(parseFront);
+        if (front.some(f => f === null)) return null;
+
+        const frontShapes = front.map(f => f.shape);
+        if (new Set(frontShapes).size !== frontShapes.length) return null;   // figure tutte diverse
+
+        const correct = frontShapes.slice().reverse();
+        const correctKey = orderKey(correct);
+        const sameShapes = arr =>
+            Array.isArray(arr) &&
+            arr.length === frontShapes.length &&
+            new Set(arr).size === arr.length &&
+            arr.every(s => frontShapes.includes(s));
+
+        let wrong;
+        if (r.wrong === undefined) {
+            // Generate: prima l'ordine frontale non invertito (errore classico), poi altre permutazioni
+            const others = permutations(frontShapes).filter(p => {
+                const k = orderKey(p);
+                return k !== correctKey && k !== orderKey(frontShapes);
+            });
+            wrong = [frontShapes.slice(), ...shuffle(others)].slice(0, AUTO_WRONG);
+        } else {
+            if (!Array.isArray(r.wrong) || r.wrong.length < 1 || r.wrong.length > MAX_WRONG) return null;
+            if (!r.wrong.every(sameShapes)) return null;
+            const keys = r.wrong.map(orderKey);
+            if (keys.includes(correctKey)) return null;                       // sarebbe una seconda risposta corretta
+            if (new Set(keys).size !== keys.length) return null;              // alternative tutte diverse
+            wrong = r.wrong.map(w => w.slice());
+        }
+
+        const isText = s => typeof s === 'string' && s.trim() !== '';
+        return {
+            front,
+            correct,
+            wrong,
+            instruction: isText(r.instruction)
+                ? r.instruction
+                : (isText(data.instruction) ? data.instruction : DEFAULT_INSTRUCTION)
+        };
+    }
+
+    async function initGame() {
+        let jsonFile = DEFAULT_JSON;
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            const isSafe = param
+                && /^[\w\-./]+\.json$/i.test(param)
+                && !param.includes('..')
+                && !param.includes('//')
+                && !param.startsWith('/');
+            if (isSafe) jsonFile = param;
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            rounds = data.rounds.map(r => buildRound(r, data)).filter(Boolean);
+
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            // Le immagini devono esistere: i round che ne usano di mancanti vengono scartati
+            const urlsOf = r => [
+                ...r.front.map(f => frontSrc(f.shape, f.color)),
+                ...r.correct.map(plainSrc),
+                ...r.wrong.flat().map(plainSrc)
+            ];
+            const allUrls = new Set(rounds.flatMap(urlsOf));
+            const missing = new Set();
+            await Promise.all([...allUrls].map(async url => {
+                if (!(await checkImage(url))) missing.add(url);
+            }));
+            if (missing.size > 0) {
+                console.warn(`Immagini non trovate: ${[...missing].join(', ')}. Round scartati.`);
+                rounds = rounds.filter(r => !urlsOf(r).some(url => missing.has(url)));
+            }
+            if (rounds.length === 0) {
+                showLoadError('Immagini delle figure non trovate.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+        } catch (err) {
+            console.error(`Could not load ${jsonFile}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto per vedere la risposta) ---
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (isGameCompleted || isGameLoading) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            playSound('help');
+
+            revealCount++;
+            updateCounters();
+            options.forEach((opt, i) => {
+                if (opt.correct) optionBtns[i].classList.add('help-correct');
+            });
+        };
+
+        const hideHelp = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            optionBtns.forEach(btn => btn.classList.remove('help-correct'));
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            hideHelp(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', () => {
+            if (!isGameCompleted) return;
+            if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+            else showSummaryScreen();
+        });
+    }
+
+    // --- Click su un'alternativa ---
+    async function handlePick(index, button) {
+        if (isGameCompleted || isGameLoading || button.disabled) return;
+        if (!options[index]) return;
+
+        moveCount++;
+        updateCounters();
+
+        // Risposta sbagliata: feedback immediato, si può riprovare
+        if (!options[index].correct) {
+            playSound('error');
+            button.classList.remove('error');
+            void button.offsetWidth;
+            button.classList.add('error');
+            setTimeout(() => button.classList.remove('error'), 400);
+            return;
+        }
+
+        // Risposta corretta: il round è concluso
+        isGameCompleted = true;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+
+        optionBtns.forEach(btn => {
+            btn.disabled = true;
+            btn.style.pointerEvents = 'none';
+        });
+        button.classList.add('selected');
+        button.setAttribute('aria-pressed', 'true');
+
+        const isLastRound = roundIndex >= rounds.length - 1;
+
+        results.push({
+            title: `Round ${roundIndex + 1}`,
+            seconds: elapsedSeconds,
+            moves: moveCount,
+            reveals: revealCount,
+            score: computeScore()
+        });
+
+        setOverallProgress(roundIndex + 1);
+        setButtonState(isLastRound ? 'done' : 'next');
+
+        // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
+        let confettiPromise = null;
+        if (isLastRound && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            confettiPromise = (async () => {
+                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+            })().catch(err => console.warn('Confetti animation failed:', err));
+        }
+
+        if (typeof Checkmark !== 'undefined') {
+            try {
+                playSound('next_round');
+                await Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
+            } catch (err) {
+                console.warn('Checkmark animation failed:', err);
+            }
+        }
+
+        if (confettiPromise) await confettiPromise;
+    }
+
+    initGame();
+});
+</script>
+
+</body>
+</html>
