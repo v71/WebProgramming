@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tre situazioni e livello</title>
+
+    <!-- Script condivisi -->
+    <script src="../../js/checkmark.js"></script>
+    <script src="../../js/celebrazion.js"></script>
+    <!-- SOUNDS -->
+    <script src="../../js/sound.js"></script>
+
+    <link href="../stylesheet.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+
+    <style>
+        /* =========================================================
+           LAYOUT COMPATTO: tutta la pagina deve stare in una schermata
+           ========================================================= */
+        body { padding: 10px 12px 16px; }
+        h1 { font-size: 2.3rem; margin: 0 0 6px; }
+        #progress-title { font-size: 2.3rem; margin: 0 0 6px; }
+        #game-stats { margin: 0 0 8px; padding: 6px 16px; font-size: 0.95rem; }
+        #instruction-banner {
+            margin: 0 0 8px;
+            padding: 6px 18px;
+            font-size: 0.95rem;
+            border-radius: 22px;
+        }
+        .controls { margin-bottom: 8px; min-height: 44px; }
+        .progress-bar-container { height: 10px; margin-bottom: 6px; }
+
+        /* ---------- Area di gioco ---------- */
+        #game-area {
+            max-height: 450px;
+            min-height: 0;
+            margin-bottom: 8px;
+            padding: 14px 18px;
+            overflow-y: auto;
+            align-items: flex-start;
+        }
+
+        .quiz {
+            width: 100%;
+            margin: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .field-label {
+            display: block;
+            margin: 0;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        /*
+        #justification-label { margin-top: 4px; }
+        */
+
+        #justification-label { margin-top: 4px; text-align: center; }
+
+        /* ---------- Schede delle situazioni ---------- */
+        .cards {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sit-card {
+            display: grid;
+            grid-template-columns: 110px 1fr auto;
+            align-items: center;
+            gap: 6px 14px;
+            padding: 8px 14px;
+            background: var(--summary-background);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+        }
+
+        .sit-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        .sit-text {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 600;
+            line-height: 1.25;
+            overflow-wrap: anywhere;
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        .level-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* ---------- Livelli (bassa / media / alta) ---------- */
+        .grid-button.level-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 34px;
+            padding: 3px 12px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+        }
+
+        .grid-button.level-btn:hover { transform: translateY(-2px); }
+
+        .lvl-box {
+            flex: 0 0 auto;
+            width: 18px;
+            height: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #fff;
+            border-radius: 5px;
+            background: rgba(0, 0, 0, 0.25);
+        }
+
+        .lvl-box::after {
+            font-family: FontAwesome;
+            font-size: 11px;
+            line-height: 1;
+            color: #fff;
+            text-shadow: none;
+        }
+
+        /* Livello scelto (prima della verifica) */
+        .grid-button.level-btn.picked {
+            background: var(--grid-btn-hovered);
+            border-color: var(--accent);
+        }
+        .level-btn.picked .lvl-box::after { content: "\f00c"; }
+
+        /* Aiuto (tieni premuto) */
+        .grid-button.level-btn.help-correct {
+            background: var(--grid-btn-help);
+            border-color: var(--grid-btn-help-border-color);
+        }
+
+        /* Esito dopo la verifica: solo i livelli scelti vengono colorati */
+        .grid-button.level-btn.locked {
+            pointer-events: none;
+            cursor: default;
+            transform: none;
+        }
+        .grid-button.level-btn.locked:not(.lvl-correct):not(.lvl-wrong) { opacity: 0.6; }
+
+        .grid-button.level-btn.lvl-correct {
+            background: var(--grid-btn-selected);
+            border-color: #fff;
+            opacity: 1;
+        }
+        .grid-button.level-btn.lvl-wrong {
+            background: var(--wrong);
+            border-color: #fff;
+            opacity: 1;
+        }
+        .level-btn.lvl-wrong .lvl-box::after { content: "\f00d"; }
+
+        #list-label { text-align: center; }
+
+        /* ---------- Motivazione ---------- */
+        .justification-input {
+            width: 100%;
+            padding: 8px 14px;
+            font-family: inherit;
+            font-size: 1rem;
+            color: var(--text);
+            background: rgba(0, 0, 0, 0.25);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+        .justification-input:focus { border-color: var(--accent); }
+        .justification-input::placeholder { color: var(--text-dim); }
+        .justification-input:read-only { opacity: 0.75; }
+
+        /* ---------- Pulsanti principali ---------- */
+       
+        .cool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 8px 22px;
+            font-size: 1.15rem;
+            font-weight: 400;
+        }
+        
+        .cool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        /* Riga del pulsante Verifica: mantiene l'altezza anche quando il pulsante si nasconde */
+        .check-row {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 42px;
+        }
+        .check-row .cool-btn { padding: 6px 22px; }
+        /*
+        .check-row { flex-direction: column; gap: 4px; min-height: 62px; }
+        */
+        .check-row { flex-direction: column; gap: 14px; min-height: 72px; }
+
+        .check-hint {
+            order: -1;              /* sopra il pulsante */
+            min-height: 1.2em;      /* spazio riservato: il layout non salta quando il testo sparisce */
+            /*
+            font-size: 1.0rem;
+            text-align: center;
+            color: var(--accent);
+            */
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+       
+        }
+
+        /* Icone dei pulsanti: contorno sottile, ferme in hover/focus/active */
+        #reveal-btn .fa, #reveal-btn:hover .fa, #reveal-btn:focus .fa, #reveal-btn:active .fa,
+        #check-btn .fa,  #check-btn:hover .fa,  #check-btn:focus .fa,  #check-btn:active .fa {
+            font-size: 20px;
+            line-height: 1;
+            color: #ffffff;
+            --w: 1px;
+            text-shadow:
+                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+                0 calc(var(--w) * -1) 0 #000,
+                var(--w) calc(var(--w) * -1) 0 #000,
+                calc(var(--w) * -1) 0 0 #000,
+                var(--w) 0 0 #000,
+                calc(var(--w) * -1) var(--w) 0 #000,
+                0 var(--w) 0 #000,
+                var(--w) var(--w) 0 #000 !important;
+            -webkit-text-stroke: 0 !important;
+            filter: none !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+        }
+
+        /* ---------- Riepilogo ---------- */
+        #summary-screen { max-width: 950px; padding: 24px; }
+        .summary-table th, .summary-table td { padding: 8px 10px; font-size: 0.95rem; }
+        .summary-table td.wrap { overflow-wrap: anywhere; }
+
+        /* ---------- Schermi piccoli ---------- */
+        @media (max-width: 860px) {
+            /* etichetta, testo e livelli su tre righe */
+            .sit-card { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 700px) {
+            h1, #progress-title { font-size: 1.4rem; }
+            #game-area { padding: 12px; }
+            .cool-btn { font-size: 1rem; padding: 8px 16px; }
+        }
+
+        @media (max-width: 560px) {
+            .level-group { gap: 6px; }
+            .grid-button.level-btn { padding: 3px 8px; font-size: 0.8rem; gap: 6px; }
+            .summary-table th, .summary-table td { padding: 6px 4px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- TITLE -->
+    <h1 id="game-title">Tre situazioni e livello</h1>
+
+    <!-- COUNTERS -->
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+    </div>
+
+    <!-- INSTRUCTION BOX -->
+    <div id="instruction-banner" aria-live="polite">
+        Caricamento...
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <!-- GAME AREA (le schede delle situazioni sono generate da JS) -->
+    <div id="game-area">
+        <div class="quiz">
+            <p class="field-label" id="list-label">Emozione</p>
+            <div class="cards" id="cards"></div>
+            <label class="field-label" id="justification-label" for="justification-input">Motiva una delle classificazioni</label>
+            <input type="text" id="justification-input" class="justification-input" maxlength="120"
+                   autocomplete="off" placeholder="Scrivi qui perché hai scelto uno dei livelli">
+            <div class="check-row">
+                <button id="check-btn" class="cool-btn" disabled>
+                    <i class="fa fa-check-square-o"></i>
+                    <span class="btn-text">Verifica</span>
+                </button>
+                <span class="check-hint" id="check-hint" aria-live="polite"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROGRESS -->
+    <h1 id="progress-title">Progresso</h1>
+
+    <div class="progress-bar-container">
+        <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+    </div>
+
+    <div id="summary-screen" style="display: none;">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Emozione</th>
+                    <th>Tempo</th>
+                    <th>Mosse</th>
+                    <th>Aiuti</th>
+                    <th>Corrette</th>
+                    <th id="justification-header">La mia motivazione</th>
+                    <th>Punti</th>
+                </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'livelli-set-1.json';
+    const DEFAULT_INSTRUCTION = "Leggi tre situazioni che riguardano «{emotion}» e classifica l'intensità di ciascuna come bassa, media o alta, motivandone una.";
+    const DEFAULT_JUSTIFICATION_LABEL = 'Motiva una delle classificazioni';
+    const DEFAULT_JUSTIFICATION_PLACEHOLDER = 'Scrivi qui perché hai scelto uno dei livelli';
+    const DEFAULT_JUSTIFICATION_HEADER = 'La mia motivazione';
+    const DEFAULT_MIN_CHARS = 8;
+    let MIN_JUSTIFICATION_CHARS = DEFAULT_MIN_CHARS;
+
+    const LEVELS = ['bassa', 'media', 'alta'];       // ordine fisso dei pulsanti
+    const SITUATIONS_PER_ROUND = 3;
+
+    const SHUFFLE_ROUNDS     = true;    // false = round nell'ordine del file
+    const SHUFFLE_SITUATIONS = false;   // false = situazioni nell'ordine del file
+
+    // --- Stato ---
+    let rounds = [];
+    let roundIndex = 0;
+    let results = [];
+    let currentRound = null;
+    let situations = [];     // [{text, level}]
+    let levelBtns = [];      // levelBtns[situazione][livello]
+    let choices = [];        // choices[situazione] = indice del livello scelto, oppure null
+    let startTime = 0;
+    let elapsedSeconds = 0;
+    let elapsedTimerInterval = null;
+    let isChecked = false;
+    let isGameLoading = true;
+    let moveCount = 0;
+    let revealCount = 0;
+
+    // --- Elementi ---
+    const gameTitle = document.getElementById('game-title');
+    const gameArea = document.getElementById('game-area');
+    const listLabel = document.getElementById('list-label');
+    const cardsEl = document.getElementById('cards');
+    const justificationLabel = document.getElementById('justification-label');
+    const justificationInput = document.getElementById('justification-input');
+    const justificationHeader = document.getElementById('justification-header');
+    const actionControls = document.getElementById('action-controls');
+    const revealBtn = document.getElementById('reveal-btn');
+    const checkBtn = document.getElementById('check-btn');
+    const checkHint = document.getElementById('check-hint');
+    const btnIcon = document.getElementById('btn-icon');
+    const movesValueEl = document.getElementById('moves-value');
+    const revealsValueEl = document.getElementById('reveals-value');
+    const roundValueEl = document.getElementById('round-value');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const instructionBanner = document.getElementById('instruction-banner');
+    const timeValueEl = document.getElementById('time-value');
+    const summaryScreen = document.getElementById('summary-screen');
+    const summaryTbody = document.getElementById('summary-tbody');
+    const summaryTotals = document.getElementById('summary-totals');
+    const gameStats = document.getElementById('game-stats');
+    const progressBar = document.querySelector('.progress-bar-container');
+    const progressBarTitle = document.getElementById('progress-title');
+
+    const gameElements = [
+        gameArea, gameStats, instructionBanner, progressBar,
+        progressBarTitle, gameTitle, actionControls
+    ];
+
+    // --- Suoni (non blocca il gioco se sound.js manca) ---
+    function playSound(name) {
+        if (typeof safePlay === 'function') safePlay(name);
+    }
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function capitalize(s) {
+        return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    // --- Pulsante principale (aiuto / prossimo / fatto) ---
+    const BUTTON_STATES = {
+        help: { icon: 'fa-lightbulb-o', text: 'Clicca qui per avere un aiuto!' },
+        next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
+        done: { icon: 'fa-check',       text: 'Fatto' }
+    };
+    const BUTTON_ICONS = Object.values(BUTTON_STATES).map(s => s.icon);
+
+    function setButtonState(mode) {
+        const state = BUTTON_STATES[mode];
+        if (btnIcon) {
+            btnIcon.classList.remove(...BUTTON_ICONS);
+            btnIcon.classList.add(state.icon);
+        }
+        const textEl = revealBtn && revealBtn.querySelector('.btn-text');
+        if (textEl) textEl.textContent = state.text;
+    }
+
+    function setGameVisible(visible) {
+        gameElements.forEach(el => {
+            if (el) el.style.display = visible ? '' : 'none';
+        });
+        if (summaryScreen) summaryScreen.style.display = visible ? 'none' : 'block';
+    }
+
+    // --- Timer (basato su Date.now: preciso anche con tab in background) ---
+    function syncElapsed() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimerInterval) {
+            clearInterval(elapsedTimerInterval);
+            elapsedTimerInterval = null;
+        }
+    }
+
+    function startElapsedTimer() {
+        stopElapsedTimer();
+        startTime = Date.now();
+        syncElapsed();
+        elapsedTimerInterval = setInterval(syncElapsed, 500);
+    }
+
+    // --- Riepilogo ---
+    function addCell(row, text, bold = false, className = '') {
+        const td = document.createElement('td');
+        if (className) td.className = className;
+        if (bold) {
+            const strong = document.createElement('strong');
+            strong.textContent = text;
+            td.appendChild(strong);
+        } else {
+            td.textContent = text;
+        }
+        row.appendChild(td);
+    }
+
+    function showSummaryScreen() {
+        stopElapsedTimer();
+        setGameVisible(false);
+
+        if (summaryTbody) {
+            summaryTbody.innerHTML = '';
+            results.forEach(r => {
+                const row = document.createElement('tr');
+                addCell(row, capitalize(r.label), true);
+                addCell(row, `${r.seconds}s`);
+                addCell(row, String(r.moves));
+                addCell(row, String(r.reveals));
+                addCell(row, `${r.correct}/${r.total}`);
+                addCell(row, r.justification, false, 'wrap');
+                addCell(row, `${r.score}%`, true);
+                summaryTbody.appendChild(row);
+            });
+        }
+
+        if (summaryTotals) {
+            const sum = key => results.reduce((t, r) => t + r[key], 0);
+            const average = results.length
+                ? Math.max(0, Math.min(100, Math.round(sum('score') / results.length)))
+                : 0;
+            summaryTotals.innerHTML = `
+                <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+                <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+                <div>Aiuti Totali: <strong>${sum('reveals')}</strong></div>
+                <div>Punteggio: <strong>${average}%</strong></div>
+            `;
+        }
+    }
+
+    // --- Aggiornamento interfaccia ---
+    function updateCounters() {
+        if (movesValueEl) movesValueEl.textContent = moveCount;
+        if (revealsValueEl) revealsValueEl.textContent = revealCount;
+        if (roundValueEl) roundValueEl.textContent = `${roundIndex + 1} / ${rounds.length}`;
+    }
+
+    function setOverallProgress(done) {
+        const total = rounds.length;
+        if (progressBarFill) progressBarFill.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
+    }
+
+    function canCheck() {
+        return choices.length > 0
+            && choices.every(c => c !== null)
+            && justificationInput.value.trim().length >= MIN_JUSTIFICATION_CHARS;
+    }
+
+    // Cosa manca prima di poter verificare (mostrato accanto al pulsante)
+    function missingText() {
+        const parts = [];
+        const left = choices.filter(c => c === null).length;
+        const need = Math.max(0, MIN_JUSTIFICATION_CHARS - justificationInput.value.trim().length);
+        if (left > 0) parts.push(left === 1 ? '1 situazione da classificare' : `${left} situazioni da classificare`);
+        if (need > 0) parts.push(need === 1 ? '1 carattere in più nella motivazione' : `${need} caratteri in più nella motivazione`);
+        return parts.join(' · ');
+    }
+
+    function updateCheckEnabled() {
+        checkBtn.disabled = isChecked || isGameLoading || !canCheck();
+        if (checkHint) {
+            checkHint.textContent = (checkBtn.disabled && !isChecked && !isGameLoading) ? missingText() : '';
+        }
+    }
+
+    function allLevelBtns() {
+        return levelBtns.flat();
+    }
+
+    function renderCards() {
+        cardsEl.innerHTML = '';
+        levelBtns = [];
+
+        situations.forEach((sit, si) => {
+            const card = document.createElement('div');
+            card.className = 'sit-card';
+
+            const label = document.createElement('span');
+            label.className = 'sit-label';
+            label.textContent = `Situazione ${si + 1}`;
+
+            const text = document.createElement('p');
+            text.className = 'sit-text';
+            text.textContent = sit.text;
+
+            const group = document.createElement('div');
+            group.className = 'level-group';
+            group.setAttribute('role', 'group');
+            group.setAttribute('aria-label', `Livello della situazione ${si + 1}`);
+
+            const btns = LEVELS.map((level, li) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'grid-button level-btn';
+                btn.setAttribute('aria-pressed', 'false');
+
+                const box = document.createElement('span');
+                box.className = 'lvl-box';
+                box.setAttribute('aria-hidden', 'true');
+
+                const name = document.createElement('span');
+                name.textContent = level;
+
+                btn.append(box, name);
+                btn.addEventListener('click', () => pickLevel(si, li));
+                group.appendChild(btn);
+                return btn;
+            });
+
+            levelBtns.push(btns);
+            card.append(label, text, group);
+            cardsEl.appendChild(card);
+        });
+    }
+
+    function showLoadError(message) {
+        isGameLoading = false;
+        document.body.classList.add('loaded');
+        if (instructionBanner) instructionBanner.textContent = message;
+    }
+
+    // --- Round ---
+    function loadRound(index) {
+        roundIndex = index;
+        currentRound = rounds[roundIndex];
+
+        situations = currentRound.situations.map(s => ({ text: s.text, level: s.level }));
+        if (SHUFFLE_SITUATIONS) shuffle(situations);
+        choices = situations.map(() => null);
+
+        isChecked = false;
+        moveCount = 0;
+        revealCount = 0;
+
+        if (instructionBanner) instructionBanner.textContent = currentRound.instruction;
+        listLabel.textContent = `Emozione: ${currentRound.emotion}`;
+        justificationInput.value = '';
+        justificationInput.readOnly = false;
+        checkBtn.classList.remove('smooth-hidden');
+
+        renderCards();
+        updateCounters();
+        setOverallProgress(roundIndex);
+        setButtonState('help');
+        updateCheckEnabled();
+        startElapsedTimer();
+    }
+
+    async function initGame() {
+        let jsonFile = DEFAULT_JSON;
+        try {
+            isGameLoading = true;
+            stopElapsedTimer();
+            setButtonState('help');
+
+            // Percorso del JSON da ?json=... (relativo alla pagina; ../ ammesso solo all'inizio)
+            const isSafePath = p => {
+                if (!/^[\p{L}\p{N}_\-. /]+\.json$/iu.test(p)) return false;
+                if (p.includes('//')) return false;
+                const rest = p.replace(/^(?:\.{1,2}\/)+/, '');
+                return !rest.split('/').includes('..');
+            };
+
+            const param = new URLSearchParams(window.location.search).get('json');
+            if (param !== null) {
+                if (!isSafePath(param)) {
+                    console.error(`Percorso JSON non valido: "${param}"`);
+                    showLoadError('Percorso del file JSON non valido.');
+                    return;
+                }
+                jsonFile = param;
+            }
+
+            const response = await fetch(jsonFile);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
+                showLoadError('Nessun round disponibile.');
+                return;
+            }
+
+            const isText = s => typeof s === 'string' && s.trim() !== '';
+            const normLevel = l => (typeof l === 'string' ? l.trim().toLowerCase() : '');
+
+            const isValidRound = r =>
+                r &&
+                isText(r.emotion) &&
+                Array.isArray(r.situations) &&
+                r.situations.length === SITUATIONS_PER_ROUND &&
+                r.situations.every(s => s && isText(s.text) && LEVELS.includes(normLevel(s.level)));
+
+            rounds = data.rounds.filter(isValidRound).map(r => {
+                const template = isText(r.instruction)
+                    ? r.instruction
+                    : (isText(data.instruction) ? data.instruction : DEFAULT_INSTRUCTION);
+                return {
+                    emotion: r.emotion.trim(),
+                    situations: r.situations.map(s => ({ text: s.text.trim(), level: normLevel(s.level) })),
+                    instruction: template.split('{emotion}').join(r.emotion.trim())
+                };
+            });
+
+            if (rounds.length < data.rounds.length) {
+                console.warn(`${data.rounds.length - rounds.length} round scartati perché non validi.`);
+            }
+            if (rounds.length === 0) {
+                showLoadError('Nessun round valido.');
+                return;
+            }
+
+            if (SHUFFLE_ROUNDS) shuffle(rounds);
+
+            results = [];
+            if (gameTitle && data.title) gameTitle.textContent = data.title;
+
+            // Testi opzionali dal JSON (se mancano restano quelli predefiniti)
+            justificationLabel.textContent = isText(data.justificationLabel) ? data.justificationLabel : DEFAULT_JUSTIFICATION_LABEL;
+            justificationInput.placeholder = isText(data.justificationPlaceholder) ? data.justificationPlaceholder : DEFAULT_JUSTIFICATION_PLACEHOLDER;
+            if (justificationHeader) justificationHeader.textContent = isText(data.justificationHeader) ? data.justificationHeader : DEFAULT_JUSTIFICATION_HEADER;
+            const minChars = Number(data.minClueChars);
+            MIN_JUSTIFICATION_CHARS = Number.isInteger(minChars) && minChars >= 1 && minChars <= 60
+                ? minChars
+                : DEFAULT_MIN_CHARS;
+
+            loadRound(0);
+
+            document.body.classList.add('loaded');
+            isGameLoading = false;
+            updateCheckEnabled();
+        } catch (err) {
+            console.error(`Could not load ${jsonFile}:`, err);
+            showLoadError('Errore nel caricamento del gioco.');
+        }
+    }
+
+    // --- Aiuto (tieni premuto per vedere i livelli corretti) ---
+    if (revealBtn) {
+        const showHelp = (e) => {
+            if (isChecked || isGameLoading) return;
+
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            playSound('help');
+
+            revealCount++;
+            updateCounters();
+            situations.forEach((sit, si) => {
+                levelBtns[si][LEVELS.indexOf(sit.level)].classList.add('help-correct');
+            });
+        };
+
+        const hideHelp = (e) => {
+            if (e && e.pointerId !== undefined) {
+                try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
+            allLevelBtns().forEach(btn => btn.classList.remove('help-correct'));
+        };
+
+        let helpActive = false;
+        const startHelp = (e) => {
+            // Solo tasto sinistro del mouse (ignora destro e centrale)
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (helpActive) return;
+            helpActive = true;
+            showHelp(e);
+        };
+        const endHelp = (e) => {
+            helpActive = false;
+            hideHelp(e);
+        };
+
+        revealBtn.addEventListener('pointerdown', startHelp);
+        revealBtn.addEventListener('pointerup', endHelp);
+        revealBtn.addEventListener('pointerleave', endHelp);
+        revealBtn.addEventListener('pointercancel', endHelp);
+        revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+        revealBtn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e);
+        });
+        revealBtn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') endHelp(e);
+        });
+        revealBtn.addEventListener('blur', endHelp);
+
+        revealBtn.addEventListener('click', () => {
+            if (!isChecked) return;
+            if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+            else showSummaryScreen();
+        });
+    }
+
+    // --- Scelta del livello (uno per situazione; un secondo clic lo toglie) ---
+    function pickLevel(si, li) {
+        if (isChecked || isGameLoading) return;
+        const btn = levelBtns[si] && levelBtns[si][li];
+        if (!btn) return;
+
+        const previous = choices[si];
+        if (previous !== null) {
+            levelBtns[si][previous].classList.remove('picked');
+            levelBtns[si][previous].setAttribute('aria-pressed', 'false');
+        }
+
+        if (previous === li) {
+            choices[si] = null;
+        } else {
+            choices[si] = li;
+            btn.classList.add('picked');
+            btn.setAttribute('aria-pressed', 'true');
+        }
+
+        moveCount++;
+        updateCounters();
+        updateCheckEnabled();
+    }
+
+    justificationInput.addEventListener('input', updateCheckEnabled);
+    justificationInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !checkBtn.disabled) handleCheck();
+    });
+
+    // --- Verifica (un solo tentativo per round) ---
+    async function handleCheck() {
+        if (isChecked || isGameLoading || !canCheck()) return;
+
+        isChecked = true;
+        stopElapsedTimer();
+        syncElapsed();   // tempo finale esatto
+
+        const total = situations.length;
+        let correctCount = 0;
+
+        allLevelBtns().forEach(btn => {
+            btn.classList.remove('help-correct');
+            btn.classList.add('locked');
+        });
+
+        situations.forEach((sit, si) => {
+            const chosenBtn = levelBtns[si][choices[si]];
+            chosenBtn.classList.remove('picked');
+            if (LEVELS[choices[si]] === sit.level) {
+                correctCount++;
+                chosenBtn.classList.add('lvl-correct');
+            } else {
+                // Il livello giusto non viene rivelato
+                chosenBtn.classList.add('lvl-wrong');
+            }
+        });
+
+        const score = Math.round((correctCount / total) * 100);
+        const isLastRound = roundIndex >= rounds.length - 1;
+        const perfect = correctCount === total;
+
+        justificationInput.readOnly = true;
+        updateCheckEnabled();   // isChecked = true: disabilita il pulsante e svuota il suggerimento
+        checkBtn.classList.add('smooth-hidden');
+
+        results.push({
+            label: currentRound.emotion,
+            seconds: elapsedSeconds,
+            moves: moveCount,
+            reveals: revealCount,
+            correct: correctCount,
+            total,
+            justification: justificationInput.value.trim(),
+            score
+        });
+
+        if (instructionBanner) {
+            instructionBanner.textContent = `Classificazioni corrette: ${correctCount} su ${total}.`;
+        }
+
+        setOverallProgress(roundIndex + 1);
+        setButtonState(isLastRound ? 'done' : 'next');
+
+        // --- Solo dopo: animazioni (non bloccano lo stato di gioco) ---
+        let confettiPromise = null;
+        if (isLastRound && typeof Confetti !== 'undefined') {
+            playSound('wow');
+            confettiPromise = (async () => {
+                await Confetti.burst({ origin: { x: 0.15, y: 0.5 }, angle: 60,  spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.85, y: 0.5 }, angle: 120, spread: 60, count: 90 });
+                await Confetti.burst({ origin: { x: 0.5,  y: 0.5 }, angle: 90,  spread: 60, count: 90 });
+            })().catch(err => console.warn('Confetti animation failed:', err));
+        }
+
+        if (perfect) {
+            if (typeof Checkmark !== 'undefined') {
+                try {
+                    playSound('next_round');
+                    await Checkmark.show({ element: cardsEl, size: 48, rise: 70, duration: 1600 });
+                } catch (err) {
+                    console.warn('Checkmark animation failed:', err);
+                }
+            }
+        } else {
+            playSound('error');
+        }
+
+        if (confettiPromise) await confettiPromise;
+    }
+
+    checkBtn.addEventListener('click', handleCheck);
+
+    initGame();
+});
+</script>
+
+</body>
+</html>
