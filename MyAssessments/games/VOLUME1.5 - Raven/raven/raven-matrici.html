@@ -19,8 +19,8 @@
            LAYOUT COMPATTO: tutta la pagina deve stare in una schermata
            ========================================================= */
         body { padding: 8px 12px 10px; }
-        h1 { font-size: 2.3rem; margin: 0 0 4px; }
-        #progress-title { font-size: 2.3rem; margin: 0 0 4px; }
+        h1 { font-size: 1.8rem; margin: 0 0 4px; }
+        #progress-title { font-size: 1.2rem; margin: 0 0 4px; }
         #game-stats { margin: 0 0 6px; padding: 4px 16px; font-size: 0.95rem; }
         #instruction-banner {
             margin: 0 0 6px;
@@ -30,6 +30,7 @@
         }
         .controls { margin-bottom: 6px; min-height: 44px; }
         .progress-bar-container { height: 10px; margin-bottom: 4px; }
+
         /* ---------- Area di gioco ---------- */
         /* L'altezza segue la finestra (niente scroll), con un massimo di 450px */
         #game-area {
@@ -192,8 +193,8 @@
             transition: color 0.2s ease;
 
             /* A riposo: stile h2 del foglio di stile */
-            font-size: 1.25rem;
-            font-weight: 600;
+            font-size: 1rem;
+            font-weight: 400;
             letter-spacing: -0.5px;
             color: var(--accent);
             text-shadow:
@@ -507,10 +508,9 @@ document.addEventListener('DOMContentLoaded', () => {
     //  PARTE SPECIFICA DEL GIOCO: matrici di Raven
     // =========================================================
 
-    // Percorso immagine: imageBase (opzionale, dal JSON) + nome file
-    let imageBase = '';
-    function imagePath(name) {
-        return imageBase + name.trim();
+    // Percorso immagine: scritto per intero nel JSON (relativo a questa pagina)
+    function imagePath(path) {
+        return path.trim();
     }
 
     // Valida un round del JSON
@@ -771,9 +771,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 showLoadError('Nessun round disponibile.');
                 return;
             }
-
-            // Cartella delle immagini (opzionale), sempre terminata da "/"
-            imageBase = isText(data.imageBase) ? data.imageBase.trim().replace(/\/?$/, '/') : '';
 
             rounds = data.rounds
                 .map((r, i) => ({ r, i }))

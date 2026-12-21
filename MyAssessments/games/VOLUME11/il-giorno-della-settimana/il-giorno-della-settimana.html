@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Il giorno della settimana</title>
+<script src="../../js/checkmark.js"></script>
+<script src="../../js/celebrazion.js"></script>
+<script src="../../js/sound.js"></script>
+<link href="../stylesheet.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<style>
+    body { padding: 10px 12px 16px; }
+    h1, #progress-title { font-size: 2.3rem; margin: 0 0 6px; }
+    #game-stats { margin: 0 0 8px; padding: 6px 16px; font-size: .95rem; }
+    #instruction-banner { margin: 0 0 8px; padding: 6px 18px; font-size: .95rem; }
+    .controls { margin-bottom: 8px; min-height: 44px; }
+    .progress-bar-container { height: 10px; margin-bottom: 6px; }
+    #game-area { max-height: 450px; min-height: 0; margin-bottom: 8px; padding: 14px 18px; overflow-y: auto; align-items: flex-start; }
+
+    .quiz { width: 100%; margin: auto; display: flex; flex-direction: column; gap: 10px; }
+    .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .day-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px; background: var(--summary-background); border: 2px solid var(--border); border-radius: 14px; }
+    .field-label, .check-hint { font-size: .9rem; font-weight: 600; text-transform: uppercase; text-align: center; color: var(--accent); text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+    .text-input, .today { width: 100%; min-height: 48px; padding: 8px 12px; font: inherit; font-size: 1.15rem; text-align: center; color: var(--text); background: rgba(0,0,0,.25); border: 2px solid var(--border); border-radius: 12px; outline: none; }
+    .today { margin: 0; font-weight: 700; background: var(--default-btn); }
+    .text-input:focus { border-color: var(--accent); }
+    .text-input.help { background: var(--grid-btn-help); }
+    .text-input.ok { background: var(--grid-btn-selected); border-color: #fff; }
+    .text-input.ko { background: var(--wrong); border-color: #fff; }
+    textarea.text-input { resize: none; text-align: left; font-size: 1rem; }
+
+    .check-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 66px; position: relative; }
+    .check-hint { min-height: 1.2em; }
+    .cool-btn { padding: 6px 22px; font-size: 1.1rem; }
+    .cool-btn:disabled { opacity: .45; }
+
+    #summary-screen { max-width: 950px; padding: 24px; }
+    .summary-table td.wrap { overflow-wrap: anywhere; }
+
+    @media (max-width: 700px) {
+        h1, #progress-title { font-size: 1.4rem; }
+        .days { grid-template-columns: 1fr; }
+        .summary-table th, .summary-table td { padding: 6px 4px; font-size: .8rem; }
+    }
+</style>
+</head>
+<body>
+    <h1 id="game-title">Il giorno della settimana</h1>
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="helps-value">0</strong></span>
+    </div>
+    <div id="instruction-banner" aria-live="polite">Caricamento...</div>
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <div id="game-area">
+        <div class="quiz">
+            <div class="days">
+                <div class="day-card">
+                    <label class="field-label" for="before">Prima</label>
+                    <input type="text" id="before" class="text-input" maxlength="12" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="day-card">
+                    <span class="field-label">Oggi</span>
+                    <p class="today" id="today"></p>
+                </div>
+                <div class="day-card">
+                    <label class="field-label" for="after">Dopo</label>
+                    <input type="text" id="after" class="text-input" maxlength="12" autocomplete="off" spellcheck="false">
+                </div>
+            </div>
+            <label class="field-label" for="sequence">Controlla la sequenza</label>
+            <textarea id="sequence" class="text-input" rows="2" maxlength="120" placeholder="Riscrivi i tre giorni in ordine"></textarea>
+            <div class="check-row">
+                <span class="check-hint" id="check-hint" aria-live="polite"></span>
+                <button id="check-btn" class="cool-btn" disabled>
+                    <i class="fa fa-check-square-o"></i><span class="btn-text">Verifica</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <h1 id="progress-title">Progresso</h1>
+    <div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+
+    <div id="summary-screen">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead><tr><th>Oggi</th><th>Tempo</th><th>Mosse</th><th>Aiuti</th><th>Corrette</th><th>Sequenza</th><th>Punti</th></tr></thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'giorni-set-1.json';
+    const WEEK = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+
+    const $ = id => document.getElementById(id);
+    const revealBtn = $('reveal-btn'), checkBtn = $('check-btn'), sequence = $('sequence');
+    const fields = [$('before'), $('after')];
+    const banner = txt => { $('instruction-banner').textContent = txt; };
+    const playSound = name => { if (typeof safePlay === 'function') safePlay(name); };
+    // Accetta maiuscole e accenti mancanti: "Venerdi" = "venerdì"
+    const normalize = s => s.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase();
+
+    let rounds = [], results = [], roundIndex = 0, instruction = '';
+    let answers = [], moves = 0, helps = 0, seconds = 0, startTime = 0, timer = null;
+    let isChecked = false, isLoading = true, helpActive = false;
+
+    function setButtonState(mode) {
+        const states = {
+            help: ['fa-lightbulb-o', 'Clicca qui per avere un aiuto!'],
+            next: ['fa-arrow-right', 'Prossimo round'],
+            done: ['fa-check', 'Fatto']
+        };
+        $('btn-icon').className = 'fa ' + states[mode][0];
+        revealBtn.querySelector('.btn-text').textContent = states[mode][1];
+    }
+
+    function syncTime() {
+        seconds = Math.floor((Date.now() - startTime) / 1000);
+        $('time-value').textContent = seconds + 's';
+    }
+
+    function updateUI() {
+        $('moves-value').textContent = moves;
+        $('helps-value').textContent = helps;
+        $('round-value').textContent = `${roundIndex + 1} / ${rounds.length}`;
+        const complete = [...fields, sequence].every(f => f.value.trim() !== '');
+        checkBtn.disabled = isChecked || isLoading || !complete;
+        $('check-hint').textContent = !isChecked && !complete ? 'Compila tutti i campi' : '';
+    }
+
+    function loadRound(index) {
+        roundIndex = index;
+        const today = WEEK.indexOf(rounds[index]);
+        answers = [WEEK[(today + 6) % 7], WEEK[(today + 1) % 7]];
+        moves = helps = 0;
+        isChecked = false;
+        [...fields, sequence].forEach(f => {
+            f.value = '';
+            f.readOnly = false;
+            f.classList.remove('ok', 'ko', 'help');
+        });
+        $('today').textContent = rounds[index];
+        checkBtn.classList.remove('smooth-hidden');
+        banner(instruction.split('{day}').join(rounds[index]));
+        setButtonState('help');
+        $('progress-bar-fill').style.width = (index / rounds.length) * 100 + '%';
+        clearInterval(timer);
+        startTime = Date.now();
+        syncTime();
+        timer = setInterval(syncTime, 500);
+        updateUI();
+    }
+
+    async function handleCheck() {
+        updateUI();
+        if (checkBtn.disabled) return;
+        isChecked = true;
+        clearInterval(timer);
+        syncTime();
+
+        let correct = 0;
+        fields.forEach((field, i) => {   // la risposta giusta non viene rivelata
+            const ok = normalize(field.value) === normalize(answers[i]);
+            if (ok) correct++;
+            field.classList.add(ok ? 'ok' : 'ko');
+        });
+        [...fields, sequence].forEach(f => { f.readOnly = true; });
+
+        const last = roundIndex === rounds.length - 1;
+        results.push({ label: rounds[roundIndex], seconds, moves, helps, correct,
+            note: sequence.value.trim(), score: correct * 50 });
+
+        updateUI();
+        checkBtn.classList.add('smooth-hidden');
+        banner(`Risposte corrette: ${correct} su 2.`);
+        $('progress-bar-fill').style.width = ((roundIndex + 1) / rounds.length) * 100 + '%';
+        setButtonState(last ? 'done' : 'next');
+
+        try {
+            if (last && typeof Confetti !== 'undefined') {
+                playSound('wow');
+                Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 120 });
+            }
+            if (correct === 2) {
+                playSound('next_round');
+                if (typeof Checkmark !== 'undefined') await Checkmark.show({ element: document.querySelector('.days'), size: 48, rise: 70, duration: 1600 });
+            } else {
+                playSound('error');
+            }
+        } catch (err) {
+            console.warn('Animation failed:', err);
+        }
+    }
+
+    function showSummary() {
+        ['game-title', 'game-stats', 'instruction-banner', 'action-controls', 'game-area', 'progress-title']
+            .forEach(id => { $(id).style.display = 'none'; });
+        document.querySelector('.progress-bar-container').style.display = 'none';
+        $('summary-screen').style.display = 'block';
+        results.forEach(r => {
+            const row = $('summary-tbody').insertRow();
+            [r.label, `${r.seconds}s`, r.moves, r.helps, `${r.correct}/2`, r.note, `${r.score}%`].forEach((value, i) => {
+                const cell = row.insertCell();
+                cell.textContent = value;
+                if (i === 5) cell.className = 'wrap';
+            });
+        });
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        $('summary-totals').innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('helps')}</strong></div>
+            <div>Punteggio: <strong>${Math.round(sum('score') / results.length)}%</strong></div>`;
+    }
+
+    // --- Aiuto: tieni premuto ---
+    function startHelp(e) {
+        if (isChecked || isLoading || helpActive || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        helpActive = true;
+        if (e.pointerId !== undefined) revealBtn.setPointerCapture(e.pointerId);
+        playSound('help');
+        helps++;
+        fields.forEach((field, i) => {
+            field.dataset.typed = field.value;
+            field.value = answers[i];
+            field.readOnly = true;
+            field.classList.add('help');
+        });
+        updateUI();
+    }
+    function endHelp() {
+        if (!helpActive) return;
+        helpActive = false;
+        fields.forEach(field => {
+            field.value = field.dataset.typed;
+            field.readOnly = false;
+            field.classList.remove('help');
+        });
+        updateUI();
+    }
+    revealBtn.addEventListener('pointerdown', startHelp);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(ev => revealBtn.addEventListener(ev, endHelp));
+    revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+    revealBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e); });
+    revealBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') endHelp(); });
+    revealBtn.addEventListener('click', () => {
+        if (!isChecked) return;
+        if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+        else showSummary();
+    });
+
+    [...fields, sequence].forEach(f => {
+        f.addEventListener('input', updateUI);
+        f.addEventListener('change', () => { moves++; updateUI(); });
+    });
+    checkBtn.addEventListener('click', handleCheck);
+
+    async function initGame() {
+        const file = new URLSearchParams(location.search).get('json') ?? DEFAULT_JSON;
+        try {
+            const rest = file.replace(/^(?:\.{1,2}\/)+/, '');
+            if (!/^[\p{L}\p{N}_\-. /]+\.json$/iu.test(file) || file.includes('//') || rest.split('/').includes('..')) {
+                throw new Error('Percorso JSON non valido');
+            }
+            const response = await fetch(file);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            rounds = (data.days || []).filter(d => WEEK.includes(d));
+            if (!rounds.length) throw new Error('Nessun giorno valido');
+            for (let i = rounds.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [rounds[i], rounds[j]] = [rounds[j], rounds[i]];
+            }
+            instruction = data.instruction || 'Se oggi fosse «{day}», scrivi quale giorno verrebbe immediatamente prima e quale dopo.';
+            if (data.title) $('game-title').textContent = data.title;
+            isLoading = false;
+            loadRound(0);
+        } catch (err) {
+            console.error(`Could not load ${file}:`, err);
+            banner('Errore nel caricamento del gioco.');
+        }
+        document.body.classList.add('loaded');
+    }
+
+    initGame();
+});
+</script>
+</body>
+</html>
