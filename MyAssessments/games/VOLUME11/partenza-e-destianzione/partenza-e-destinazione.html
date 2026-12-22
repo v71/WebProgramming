@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Partenza e destinazione</title>
+<script src="../../js/checkmark.js"></script>
+<script src="../../js/celebrazion.js"></script>
+<script src="../../js/sound.js"></script>
+<link href="../stylesheet.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<style>
+    body { padding: 10px 12px 16px; }
+    h1, #progress-title { font-size: 2.3rem; margin: 0 0 6px; }
+    #game-stats { margin: 0 0 8px; padding: 6px 16px; font-size: .95rem; }
+    #instruction-banner { margin: 0 0 8px; padding: 6px 18px; font-size: .95rem; }
+    .controls { margin-bottom: 8px; min-height: 44px; }
+    .progress-bar-container { height: 10px; margin-bottom: 6px; }
+    #game-area { max-height: 450px; min-height: 0; margin-bottom: 8px; padding: 12px 18px; overflow-y: auto; align-items: flex-start; }
+
+    .quiz { width: 100%; margin: auto; display: flex; flex-direction: column; gap: 6px; }
+    .field-label, .check-hint { margin: 0; font-size: .8rem; font-weight: 600; text-transform: uppercase; text-align: center; color: var(--accent); text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+
+    /* Mappa: nodi e linee usano coordinate in percentuale */
+    .map { position: relative; height: 270px; background: var(--summary-background); border: 2px solid var(--border); border-radius: 14px; }
+    .map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .map line { stroke: rgba(255,255,255,.35); stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .map line.mine { stroke: #fff; stroke-width: 6; }
+    .map line.ok { stroke: var(--grid-btn-selected); stroke-width: 6; }
+    .map line.ko { stroke: var(--wrong); stroke-width: 6; }
+    .map line.help { stroke: var(--grid-btn-help); stroke-width: 6; stroke-dasharray: 10 8; }
+
+    .grid-button.map-node { position: absolute; transform: translate(-50%, -50%); min-height: 38px; padding: 4px 16px; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+    .grid-button.map-node:hover { transform: translate(-50%, -50%) scale(1.05); }
+    .map-node.on-path { background: var(--grid-btn-hovered); border-color: var(--accent); }
+    .map-node.help-correct { background: var(--grid-btn-help); border-color: var(--grid-btn-help-border-color); }
+    .map-node.ok { background: var(--grid-btn-selected); border-color: #fff; }
+    .map-node.ko { background: var(--wrong); border-color: #fff; }
+    .map-node.locked { pointer-events: none; }
+    .map-node.shake { animation: buttonErrorShake .45s ease; }
+    .map-node .tag { margin-left: 8px; font-size: .7rem; }
+
+    .text-input { width: 100%; padding: 6px 14px; font: inherit; color: var(--text); background: rgba(0,0,0,.25); border: 2px solid var(--border); border-radius: 12px; outline: none; }
+    .text-input:focus { border-color: var(--accent); }
+    .text-input:read-only { opacity: .75; }
+
+    .check-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 60px; }
+    .check-hint { min-height: 1.2em; }
+    .cool-btn { padding: 6px 22px; font-size: 1.1rem; }
+    .cool-btn:disabled { opacity: .45; }
+    .cool-btn .fa { color: #fff; -webkit-text-stroke: 0; text-shadow: -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000, -1px 0 0 #000, 1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000; }
+
+    #summary-screen { max-width: 950px; padding: 24px; }
+    .summary-table td.wrap { overflow-wrap: anywhere; }
+    .summary-table span.ok { color: var(--grid-btn-selected); font-weight: 700; }
+    .summary-table span.ko { color: var(--wrong); font-weight: 700; }
+
+    @media (max-width: 700px) {
+        h1, #progress-title { font-size: 1.4rem; }
+        .map { height: 300px; }
+        .grid-button.map-node { padding: 4px 8px; font-size: .8rem; }
+        .summary-table th, .summary-table td { padding: 6px 4px; font-size: .8rem; }
+    }
+</style>
+</head>
+<body>
+    <h1 id="game-title">Partenza e destinazione</h1>
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="helps-value">0</strong></span>
+    </div>
+    <div id="instruction-banner" aria-live="polite">Caricamento...</div>
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <div id="game-area">
+        <div class="quiz">
+            <div class="map" id="map">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g id="lines"></g></svg>
+            </div>
+            <label class="field-label" for="route-text">Segna sulla mappa e descrivi il tragitto</label>
+            <input type="text" id="route-text" class="text-input" maxlength="160" autocomplete="off" placeholder="Descrivi qui il tragitto">
+            <div class="check-row">
+                <span class="check-hint" id="check-hint" aria-live="polite"></span>
+                <button id="check-btn" class="cool-btn" disabled>
+                    <i class="fa fa-check-square-o"></i><span class="btn-text">Verifica</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <h1 id="progress-title">Progresso</h1>
+    <div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+
+    <div id="summary-screen">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead><tr><th>Round</th><th>Tempo</th><th>Mosse</th><th>Aiuti</th><th>Il mio percorso</th><th>Descrizione</th><th>Somiglianza</th></tr></thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'percorsi-set-1.json';
+    const DEFAULT_INSTRUCTION = 'Leggi il breve tragitto e segna sulla mappa il punto di partenza «{from}» e la destinazione «{to}».';
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    const $ = id => document.getElementById(id);
+    const revealBtn = $('reveal-btn'), checkBtn = $('check-btn'), routeText = $('route-text');
+    const mapEl = $('map'), linesEl = $('lines');
+    const banner = txt => { $('instruction-banner').textContent = txt; };
+    const playSound = name => { if (typeof safePlay === 'function') safePlay(name); };
+    const edgeKey = (a, b) => [a, b].sort().join('|');
+
+    let rounds = [], results = [], roundIndex = 0, minChars = 8;
+    let round = null, nodeEls = {}, adj = {}, path = [];
+    let bestPath = [], verdict = null;
+    let moves = 0, helps = 0, seconds = 0, startTime = 0, timer = null, hintTimer = null;
+    let isChecked = false, isLoading = true, helpActive = false;
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function setButtonState(mode) {
+        const states = {
+            help: ['fa-lightbulb-o', 'Clicca qui per avere un aiuto!'],
+            next: ['fa-arrow-right', 'Prossimo round'],
+            done: ['fa-check', 'Fatto']
+        };
+        $('btn-icon').className = 'fa ' + states[mode][0];
+        revealBtn.querySelector('.btn-text').textContent = states[mode][1];
+    }
+
+    function syncTime() {
+        seconds = Math.floor((Date.now() - startTime) / 1000);
+        $('time-value').textContent = seconds + 's';
+    }
+
+    // --- Percorsi più brevi (tutti, con BFS) e somiglianza ---
+    function shortestPaths(adjacency, from, to) {
+        const dist = { [from]: 0 };
+        const queue = [from];
+        for (let q = 0; q < queue.length; q++) {
+            adjacency[queue[q]].forEach(n => {
+                if (!(n in dist)) { dist[n] = dist[queue[q]] + 1; queue.push(n); }
+            });
+        }
+        if (!(to in dist)) return [];
+        const found = [];
+        (function walk(node, trail) {
+            if (found.length >= 200) return;
+            if (node === to) { found.push(trail); return; }
+            adjacency[node].filter(n => dist[n] === dist[node] + 1).forEach(n => walk(n, [...trail, n]));
+        })(from, [from]);
+        return found;
+    }
+
+    function pathEdges(p) {
+        return new Set(p.slice(1).map((node, i) => edgeKey(p[i], node)));
+    }
+
+    // Somiglianza = archi in comune / archi totali (Jaccard), col percorso più breve più vicino
+    function similarity(userPath, candidates) {
+        const mine = pathEdges(userPath);
+        let best = { sim: -1, path: candidates[0] };
+        candidates.forEach(c => {
+            const theirs = pathEdges(c);
+            const common = [...mine].filter(e => theirs.has(e)).length;
+            const sim = common / (mine.size + theirs.size - common);
+            if (sim > best.sim) best = { sim, path: c };
+        });
+        return best;
+    }
+
+    // --- Disegno ---
+    function addLine(a, b, cls) {
+        const na = round.nodes.find(n => n.name === a), nb = round.nodes.find(n => n.name === b);
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', na.x); line.setAttribute('y1', na.y);
+        line.setAttribute('x2', nb.x); line.setAttribute('y2', nb.y);
+        if (cls) line.setAttribute('class', cls);
+        linesEl.appendChild(line);
+    }
+
+    function draw() {
+        linesEl.innerHTML = '';
+        round.edges.forEach(([a, b]) => addLine(a, b, ''));
+        const bestEdges = pathEdges(bestPath);
+        if (verdict) {
+            bestPath.slice(1).forEach((n, i) => {
+                if (!pathEdges(path).has(edgeKey(bestPath[i], n))) addLine(bestPath[i], n, 'help');
+            });
+            path.slice(1).forEach((n, i) => addLine(path[i], n, bestEdges.has(edgeKey(path[i], n)) ? 'ok' : 'ko'));
+        } else {
+            path.slice(1).forEach((n, i) => addLine(path[i], n, 'mine'));
+            if (helpActive) bestPath.slice(1).forEach((n, i) => addLine(bestPath[i], n, 'help'));
+        }
+        round.nodes.forEach(n => {
+            const el = nodeEls[n.name];
+            el.classList.toggle('on-path', !verdict && path.includes(n.name));
+            el.classList.toggle('help-correct', helpActive && !verdict && bestPath.includes(n.name));
+            el.classList.toggle('ok', !!verdict && path.includes(n.name) && bestPath.includes(n.name));
+            el.classList.toggle('ko', !!verdict && path.includes(n.name) && !bestPath.includes(n.name));
+            el.classList.toggle('help-correct', !!verdict && !path.includes(n.name) && bestPath.includes(n.name));
+        });
+    }
+
+    function updateUI() {
+        $('moves-value').textContent = moves;
+        $('helps-value').textContent = helps;
+        $('round-value').textContent = `${roundIndex + 1} / ${rounds.length}`;
+        const reached = path[path.length - 1] === round.to;
+        const need = Math.max(0, minChars - routeText.value.trim().length);
+        const missing = [];
+        if (!reached) missing.push(path.length ? `Arriva a «${round.to}»` : `Parti da «${round.from}»`);
+        if (need) missing.push(need === 1 ? '1 carattere in più nella descrizione' : `${need} caratteri in più nella descrizione`);
+        checkBtn.disabled = isChecked || isLoading || missing.length > 0;
+        if (!hintTimer) $('check-hint').textContent = isChecked ? '' : missing.join(' · ');
+    }
+
+    function flash(message, el) {
+        clearTimeout(hintTimer);
+        $('check-hint').textContent = message;
+        hintTimer = setTimeout(() => { hintTimer = null; updateUI(); }, 2200);
+        if (el) {
+            el.classList.remove('shake');
+            void el.offsetWidth;
+            el.classList.add('shake');
+        }
+    }
+
+    // --- Tracciare il percorso: clic sul nodo successivo; clic sull'ultimo nodo = annulla ---
+    function clickNode(name) {
+        if (isChecked || isLoading) return;
+        const last = path[path.length - 1];
+        const el = nodeEls[name];
+        if (!path.length) {
+            if (name !== round.from) return flash(`Parti da «${round.from}»`, el);
+            path.push(name);
+        } else if (name === last) {
+            path.pop();
+        } else if (last === round.to) {
+            return flash('Sei già arrivato: clicca l\'ultimo punto per tornare indietro', el);
+        } else if (path.includes(name)) {
+            return flash('Sei già passato da qui', el);
+        } else if (!adj[last].includes(name)) {
+            return flash('Questo punto non è collegato a quello precedente', el);
+        } else {
+            path.push(name);
+        }
+        moves++;
+        playSound('click');
+        draw(); updateUI();
+    }
+
+    function renderMap() {
+        mapEl.querySelectorAll('.map-node').forEach(el => el.remove());
+        nodeEls = {};
+        round.nodes.forEach(n => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'grid-button map-node';
+            btn.style.left = n.x + '%';
+            btn.style.top = n.y + '%';
+            btn.textContent = n.name;
+            btn.addEventListener('click', () => clickNode(n.name));
+            mapEl.appendChild(btn);
+            nodeEls[n.name] = btn;
+        });
+    }
+
+    function loadRound(index) {
+        roundIndex = index;
+        round = rounds[index];
+        adj = {};
+        round.nodes.forEach(n => { adj[n.name] = []; });
+        round.edges.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+        path = []; bestPath = shortestPaths(adj, round.from, round.to)[0]; verdict = null;
+        moves = helps = 0;
+        isChecked = false; helpActive = false;
+        routeText.value = '';
+        routeText.readOnly = false;
+        banner(round.instruction);
+        renderMap();
+        setButtonState('help');
+        $('progress-bar-fill').style.width = (index / rounds.length) * 100 + '%';
+        clearInterval(timer);
+        startTime = Date.now();
+        syncTime();
+        timer = setInterval(syncTime, 500);
+        draw(); updateUI();
+    }
+
+    async function handleCheck() {
+        updateUI();
+        if (checkBtn.disabled) return;
+        isChecked = true;
+        clearInterval(timer);
+        syncTime();
+
+        const best = similarity(path, shortestPaths(adj, round.from, round.to));
+        bestPath = best.path;
+        const score = Math.round(best.sim * 100);
+        const optimal = path.length === bestPath.length && score === 100;
+        verdict = { score };
+        helpActive = false;
+        Object.values(nodeEls).forEach(el => el.classList.add('locked'));
+        routeText.readOnly = true;
+        draw();
+
+        const last = roundIndex === rounds.length - 1;
+        results.push({ seconds, moves, helps, route: path.map(name => ({ name, ok: bestPath.includes(name) })),
+            note: routeText.value.trim(), score });
+
+        updateUI();
+        banner(optimal ? 'Hai scelto il percorso più breve! Somiglianza: 100%.'
+            : `Il percorso più breve è tratteggiato in verde. Somiglianza: ${score}%.`);
+        $('progress-bar-fill').style.width = ((roundIndex + 1) / rounds.length) * 100 + '%';
+        setButtonState(last ? 'done' : 'next');
+
+        try {
+            if (last && typeof Confetti !== 'undefined') {
+                playSound('wow');
+                Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 120 });
+            }
+            if (optimal) {
+                playSound('next_round');
+                if (typeof Checkmark !== 'undefined') await Checkmark.show({ element: mapEl, size: 48, rise: 70, duration: 1600 });
+            } else {
+                playSound('error');
+            }
+        } catch (err) {
+            console.warn('Animation failed:', err);
+        }
+    }
+
+    function showSummary() {
+        ['game-title', 'game-stats', 'instruction-banner', 'action-controls', 'game-area', 'progress-title']
+            .forEach(id => { $(id).style.display = 'none'; });
+        document.querySelector('.progress-bar-container').style.display = 'none';
+        $('summary-screen').style.display = 'block';
+        results.forEach((r, n) => {
+            const row = $('summary-tbody').insertRow();
+            [n + 1, `${r.seconds}s`, r.moves, r.helps, '', r.note, `${r.score}%`].forEach((value, i) => {
+                const cell = row.insertCell();
+                cell.textContent = value;
+                if (i === 5) cell.className = 'wrap';
+                if (i === 4) r.route.forEach((step, k) => {
+                    if (k) cell.append(' → ');
+                    const word = document.createElement('span');
+                    word.className = step.ok ? 'ok' : 'ko';
+                    word.textContent = step.name;
+                    cell.appendChild(word);
+                });
+            });
+        });
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        $('summary-totals').innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('helps')}</strong></div>
+            <div>Punteggio: <strong>${Math.round(sum('score') / results.length)}%</strong></div>`;
+    }
+
+    // --- Aiuto: tieni premuto per vedere il percorso più breve ---
+    function startHelp(e) {
+        if (isChecked || isLoading || helpActive || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        helpActive = true;
+        if (e.pointerId !== undefined) revealBtn.setPointerCapture(e.pointerId);
+        playSound('help');
+        helps++;
+        draw(); updateUI();
+    }
+    function endHelp() {
+        if (!helpActive) return;
+        helpActive = false;
+        draw();
+    }
+    revealBtn.addEventListener('pointerdown', startHelp);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(ev => revealBtn.addEventListener(ev, endHelp));
+    revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+    revealBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e); });
+    revealBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') endHelp(); });
+    revealBtn.addEventListener('click', () => {
+        if (!isChecked) return;
+        if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+        else showSummary();
+    });
+
+    routeText.addEventListener('input', updateUI);
+    routeText.addEventListener('keydown', e => { if (e.key === 'Enter') handleCheck(); });
+    checkBtn.addEventListener('click', handleCheck);
+
+    async function initGame() {
+        const file = new URLSearchParams(location.search).get('json') ?? DEFAULT_JSON;
+        try {
+            const rest = file.replace(/^(?:\.{1,2}\/)+/, '');
+            if (!/^[\p{L}\p{N}_\-. /]+\.json$/iu.test(file) || file.includes('//') || rest.split('/').includes('..')) {
+                throw new Error('Percorso JSON non valido');
+            }
+            const response = await fetch(file);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            const template = data.instruction || DEFAULT_INSTRUCTION;
+            rounds = (data.rounds || []).map(r => {
+                const nodes = r.nodes || data.nodes, edges = r.edges || data.edges;
+                return { ...r, nodes, edges,
+                    instruction: (r.instruction || template).split('{from}').join(r.from).split('{to}').join(r.to) };
+            }).filter(r => {
+                if (!Array.isArray(r.nodes) || !Array.isArray(r.edges) || r.from === r.to) return false;
+                const names = r.nodes.map(n => n && n.name);
+                if (!names.every(n => typeof n === 'string' && n) || new Set(names).size !== names.length) return false;
+                if (!r.nodes.every(n => Number.isFinite(n.x) && Number.isFinite(n.y))) return false;
+                if (!r.edges.every(e => Array.isArray(e) && e.length === 2 && names.includes(e[0]) && names.includes(e[1]) && e[0] !== e[1])) return false;
+                if (!names.includes(r.from) || !names.includes(r.to)) return false;
+                const a = {};
+                names.forEach(n => { a[n] = []; });
+                r.edges.forEach(([x, y]) => { a[x].push(y); a[y].push(x); });
+                return shortestPaths(a, r.from, r.to).length > 0;
+            });
+            if (!rounds.length) throw new Error('Nessun round valido');
+
+            shuffle(rounds);
+            if (data.title) $('game-title').textContent = data.title;
+            if (Number.isInteger(data.minDescriptionChars) && data.minDescriptionChars >= 0 && data.minDescriptionChars <= 60) {
+                minChars = data.minDescriptionChars;
+            }
+            isLoading = false;
+            loadRound(0);
+        } catch (err) {
+            console.error(`Could not load ${file}:`, err);
+            banner('Errore nel caricamento del gioco.');
+        }
+        document.body.classList.add('loaded');
+    }
+
+    initGame();
+});
+</script>
+</body>
+</html>

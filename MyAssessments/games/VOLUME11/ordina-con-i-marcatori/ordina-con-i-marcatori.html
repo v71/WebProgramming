@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ordina con i marcatori</title>
+<script src="../../js/checkmark.js"></script>
+<script src="../../js/celebrazion.js"></script>
+<script src="../../js/sound.js"></script>
+<link href="../stylesheet.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<style>
+    body { padding: 10px 12px 16px; }
+    h1, #progress-title { font-size: 2.3rem; margin: 0 0 6px; }
+    #game-stats { margin: 0 0 8px; padding: 6px 16px; font-size: .95rem; }
+    #instruction-banner { margin: 0 0 8px; padding: 6px 18px; font-size: .95rem; }
+    .controls { margin-bottom: 8px; min-height: 44px; }
+    .progress-bar-container { height: 10px; margin-bottom: 6px; }
+    #game-area { max-height: 450px; min-height: 0; margin-bottom: 8px; padding: 12px 18px; overflow-y: auto; align-items: flex-start; }
+
+    .quiz { width: 100%; margin: auto; display: flex; flex-direction: column; gap: 8px; }
+    .field-label, .check-hint { margin: 0; font-size: .8rem; font-weight: 600; text-transform: uppercase; text-align: center; color: var(--accent); text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+
+    /* Riga: [marcatore] ● ........ ● [azione] */
+    .board { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(40px, .7fr) 22px minmax(0, 1fr); align-items: center; row-gap: 10px; }
+    .grid-button.pick-card { min-height: 50px; padding: 4px 12px; font-size: 1.05rem; font-weight: 600; touch-action: none; user-select: none; }
+    .grid-button.pick-card:hover { transform: none; }
+    .grid-button.pick-card.armed, .grid-button.pick-card.linked { border-color: var(--accent); }
+    .grid-button.pick-card.armed { background: var(--grid-btn-hovered); }
+    .grid-button.pick-card.help-correct { background: var(--grid-btn-help); border-color: var(--grid-btn-help-border-color); }
+    .grid-button.pick-card.ok { background: var(--grid-btn-selected); border-color: #fff; }
+    .grid-button.pick-card.ko { background: var(--wrong); border-color: #fff; }
+    .grid-button.pick-card.locked { pointer-events: none; }
+    .dot { width: 18px; height: 18px; justify-self: center; border: 2px solid #000; border-radius: 50%; }
+    .dot.red { background: #ef2222; }
+    .dot.green { background: #22b04b; }
+    .arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    .arrows line { stroke-width: 4; stroke-linecap: round; stroke: #fff; }
+    .arrows line.ok { stroke: var(--grid-btn-selected); }
+    .arrows line.ko { stroke: var(--wrong); }
+    .arrows line.help { stroke: var(--grid-btn-help); stroke-dasharray: 8 6; }
+    .arrows line.temp { stroke: var(--accent); }
+
+    .check-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 60px; }
+    .check-hint { min-height: 1.2em; }
+    .cool-btn { padding: 6px 22px; font-size: 1.1rem; }
+    .cool-btn:disabled { opacity: .45; }
+    .cool-btn .fa { color: #fff; -webkit-text-stroke: 0; text-shadow: -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000, -1px 0 0 #000, 1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000; }
+
+    #summary-screen { max-width: 800px; padding: 24px; }
+
+    @media (max-width: 700px) {
+        h1, #progress-title { font-size: 1.4rem; }
+        .board { grid-template-columns: minmax(0, 1fr) 18px 24px 18px minmax(0, 1fr); }
+        .grid-button.pick-card { font-size: .9rem; padding: 4px 6px; }
+        .summary-table th, .summary-table td { padding: 6px 4px; font-size: .8rem; }
+    }
+</style>
+</head>
+<body>
+    <h1 id="game-title">Ordina con i marcatori</h1>
+    <div id="game-stats" aria-live="polite">
+        <span>Round: <strong id="round-value">1 / 1</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Mosse: <strong id="moves-value">0</strong></span>
+        <span>Aiuti: <strong id="helps-value">0</strong></span>
+    </div>
+    <div id="instruction-banner" aria-live="polite">Caricamento...</div>
+    <div class="controls" id="action-controls">
+        <button id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+
+    <div id="game-area">
+        <div class="quiz">
+            <p class="field-label" id="board-label"></p>
+            <div class="board" id="board">
+                <svg class="arrows" id="arrows" aria-hidden="true">
+                    <defs>
+                        <marker id="m-draw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z" fill="#fff"/></marker>
+                        <marker id="m-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z" fill="#10b981"/></marker>
+                        <marker id="m-ko" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ef4444"/></marker>
+                        <marker id="m-help" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z" fill="#10b981"/></marker>
+                        <marker id="m-temp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ff9800"/></marker>
+                    </defs>
+                    <g id="lines"></g>
+                </svg>
+            </div>
+            <div class="check-row">
+                <span class="check-hint" id="check-hint" aria-live="polite"></span>
+                <button id="check-btn" class="cool-btn" disabled>
+                    <i class="fa fa-check-square-o"></i><span class="btn-text">Verifica</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <h1 id="progress-title">Progresso</h1>
+    <div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+
+    <div id="summary-screen">
+        <h2>Hai completato tutto! 🎉</h2>
+        <p>Ecco il riepilogo delle tue prestazioni:</p>
+        <table class="summary-table">
+            <thead><tr><th>Round</th><th>Tempo</th><th>Mosse</th><th>Aiuti</th><th>Corrette</th><th>Punti</th></tr></thead>
+            <tbody id="summary-tbody"></tbody>
+        </table>
+        <div class="summary-totals" id="summary-totals"></div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const DEFAULT_JSON = 'marcatori-set-1.json';
+    const DEFAULT_INSTRUCTION = "Collega ogni marcatore temporale all'azione corrispondente per formare una sequenza coerente.";
+    const DEFAULT_LABEL = "Collega ogni marcatore a un'azione per formare una sequenza";
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    const $ = id => document.getElementById(id);
+    const revealBtn = $('reveal-btn'), checkBtn = $('check-btn'), board = $('board'), linesEl = $('lines');
+    const banner = txt => { $('instruction-banner').textContent = txt; };
+    const playSound = name => { if (typeof safePlay === 'function') safePlay(name); };
+
+    let rounds = [], results = [], roundIndex = 0, instruction = '', label = '';
+    let markers = [], actions = [];                 // actions: [{text, order}] già mescolate
+    let leftCards = [], leftDots = [], rightCards = [], rightDots = [];
+    let links = [], verdicts = null;                // links[i] = posizione a destra, oppure null
+    let armed = null, drag = null, showingHelp = false;
+    let moves = 0, helps = 0, seconds = 0, startTime = 0, timer = null;
+    let isChecked = false, isLoading = true;
+
+    function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function setButtonState(mode) {
+        const states = {
+            help: ['fa-lightbulb-o', 'Clicca qui per avere un aiuto!'],
+            next: ['fa-arrow-right', 'Prossimo round'],
+            done: ['fa-check', 'Fatto']
+        };
+        $('btn-icon').className = 'fa ' + states[mode][0];
+        revealBtn.querySelector('.btn-text').textContent = states[mode][1];
+    }
+
+    function syncTime() {
+        seconds = Math.floor((Date.now() - startTime) / 1000);
+        $('time-value').textContent = seconds + 's';
+    }
+
+    function updateUI() {
+        $('moves-value').textContent = moves;
+        $('helps-value').textContent = helps;
+        $('round-value').textContent = `${roundIndex + 1} / ${rounds.length}`;
+        const left = links.filter(l => l === null).length;
+        checkBtn.disabled = isChecked || isLoading || left > 0;
+        $('check-hint').textContent = isChecked || !left ? '' : (left === 1 ? '1 marcatore da collegare' : `${left} marcatori da collegare`);
+    }
+
+    // --- Frecce ---
+    function center(el) {
+        const b = board.getBoundingClientRect(), r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top };
+    }
+
+    function addLine(from, to, cls, shorten = 13) {
+        const dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1;
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', from.x + (dx / len) * 11);
+        line.setAttribute('y1', from.y + (dy / len) * 11);
+        line.setAttribute('x2', to.x - (dx / len) * shorten);
+        line.setAttribute('y2', to.y - (dy / len) * shorten);
+        line.setAttribute('class', cls);
+        line.setAttribute('marker-end', `url(#m-${cls})`);
+        linesEl.appendChild(line);
+    }
+
+    function drawLines() {
+        linesEl.innerHTML = '';
+        if (!leftDots.length) return;
+        links.forEach((j, i) => {
+            if (j !== null) addLine(center(leftDots[i]), center(rightDots[j]), verdicts ? (verdicts[i] ? 'ok' : 'ko') : 'draw');
+        });
+        if (showingHelp) {
+            markers.forEach((_, i) => addLine(center(leftDots[i]), center(rightDots[actions.findIndex(a => a.order === i)]), 'help'));
+        }
+        if (drag && drag.pos) addLine(center(leftDots[drag.index]), drag.pos, 'temp', 4);
+    }
+
+    function refreshCards() {
+        leftCards.forEach((c, i) => {
+            c.classList.toggle('armed', armed === i);
+            c.classList.toggle('linked', links[i] !== null);
+        });
+        rightCards.forEach((c, j) => c.classList.toggle('linked', links.includes(j)));
+    }
+
+    // --- Collegamenti ---
+    function connect(i, j) {
+        const other = links.indexOf(j);
+        if (other !== -1) links[other] = null;      // un'azione ha un solo marcatore
+        links[i] = j;
+        armed = null;
+        moves++;
+        playSound('click');
+        refreshCards(); drawLines(); updateUI();
+    }
+
+    function disconnect(i) {
+        links[i] = null;
+        armed = null;
+        moves++;
+        playSound('click');
+        refreshCards(); drawLines(); updateUI();
+    }
+
+    function rightIndexAt(x, y) {
+        const el = document.elementFromPoint(x, y);
+        const card = el && el.closest('[data-right]');
+        return card ? Number(card.dataset.right) : null;
+    }
+
+    function onLeftDown(e, i) {
+        if (isChecked || isLoading || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        drag = { index: i, startX: e.clientX, startY: e.clientY, moved: false, pos: null };
+        e.preventDefault();
+    }
+
+    document.addEventListener('pointermove', e => {
+        if (!drag) return;
+        if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 6) drag.moved = true;
+        if (drag.moved) {
+            const b = board.getBoundingClientRect();
+            drag.pos = { x: e.clientX - b.left, y: e.clientY - b.top };
+            drawLines();
+        }
+    });
+
+    document.addEventListener('pointerup', e => {
+        if (!drag) return;
+        const { index, moved } = drag;
+        drag = null;
+        if (moved) {
+            const j = rightIndexAt(e.clientX, e.clientY);
+            if (j !== null) connect(index, j);
+            else { armed = null; refreshCards(); drawLines(); }
+        } else if (links[index] !== null) {
+            disconnect(index);                       // clic su un marcatore già collegato: toglie la freccia
+        } else {
+            armed = armed === index ? null : index;  // clic: seleziona, poi clic sull'azione
+            if (armed !== null) playSound('click');
+            refreshCards(); drawLines();
+        }
+    });
+    document.addEventListener('pointercancel', () => { drag = null; drawLines(); });
+
+    function onRightClick(j) {
+        if (isChecked || isLoading) return;
+        if (armed !== null) connect(armed, j);
+        else if (links.includes(j)) disconnect(links.indexOf(j));
+    }
+
+    function renderBoard() {
+        board.querySelectorAll('.pick-card, .dot').forEach(el => el.remove());
+        leftCards = []; leftDots = []; rightCards = []; rightDots = [];
+        const dot = color => { const d = document.createElement('span'); d.className = 'dot ' + color; return d; };
+        const spacer = () => document.createElement('span');
+        markers.forEach((text, i) => {
+            const lc = document.createElement('button');
+            lc.type = 'button';
+            lc.className = 'grid-button pick-card';
+            lc.textContent = text.toUpperCase();
+            lc.addEventListener('pointerdown', e => onLeftDown(e, i));
+            lc.addEventListener('contextmenu', e => e.preventDefault());
+            const rc = document.createElement('button');
+            rc.type = 'button';
+            rc.className = 'grid-button pick-card';
+            rc.dataset.right = i;
+            rc.textContent = actions[i].text;
+            rc.addEventListener('click', () => onRightClick(i));
+            const ld = dot('red'), rd = dot('green');
+            board.append(lc, ld, spacer(), rd, rc);
+            leftCards.push(lc); leftDots.push(ld); rightCards.push(rc); rightDots.push(rd);
+        });
+    }
+
+    function loadRound(index) {
+        roundIndex = index;
+        const round = rounds[index];
+        markers = round.markers;
+        actions = shuffle(round.actions.map((text, order) => ({ text, order })));
+        links = markers.map(() => null);
+        verdicts = null; armed = null; drag = null; showingHelp = false;
+        moves = helps = 0;
+        isChecked = false;
+        $('board-label').textContent = label;
+        banner(instruction);
+        renderBoard();
+        setButtonState('help');
+        $('progress-bar-fill').style.width = (index / rounds.length) * 100 + '%';
+        clearInterval(timer);
+        startTime = Date.now();
+        syncTime();
+        timer = setInterval(syncTime, 500);
+        refreshCards(); updateUI();
+        requestAnimationFrame(drawLines);
+    }
+
+    async function handleCheck() {
+        updateUI();
+        if (checkBtn.disabled) return;
+        isChecked = true;
+        clearInterval(timer);
+        syncTime();
+
+        verdicts = links.map((j, i) => actions[j].order === i);   // la risposta giusta non viene rivelata
+        const total = markers.length, correct = verdicts.filter(Boolean).length;
+        verdicts.forEach((ok, i) => {
+            leftCards[i].classList.add(ok ? 'ok' : 'ko', 'locked');
+            rightCards[links[i]].classList.add(ok ? 'ok' : 'ko', 'locked');
+        });
+        leftCards.concat(rightCards).forEach(c => c.classList.add('locked'));
+        drawLines();
+
+        const last = roundIndex === rounds.length - 1;
+        results.push({ seconds, moves, helps, correct, total, score: Math.round(correct / total * 100) });
+
+        updateUI();
+        banner(`Collegamenti corretti: ${correct} su ${total}.`);
+        $('progress-bar-fill').style.width = ((roundIndex + 1) / rounds.length) * 100 + '%';
+        setButtonState(last ? 'done' : 'next');
+
+        try {
+            if (last && typeof Confetti !== 'undefined') {
+                playSound('wow');
+                Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 120 });
+            }
+            if (correct === total) {
+                playSound('next_round');
+                if (typeof Checkmark !== 'undefined') await Checkmark.show({ element: board, size: 48, rise: 70, duration: 1600 });
+            } else {
+                playSound('error');
+            }
+        } catch (err) {
+            console.warn('Animation failed:', err);
+        }
+    }
+
+    function showSummary() {
+        ['game-title', 'game-stats', 'instruction-banner', 'action-controls', 'game-area', 'progress-title']
+            .forEach(id => { $(id).style.display = 'none'; });
+        document.querySelector('.progress-bar-container').style.display = 'none';
+        $('summary-screen').style.display = 'block';
+        results.forEach((r, n) => {
+            const row = $('summary-tbody').insertRow();
+            [n + 1, `${r.seconds}s`, r.moves, r.helps, `${r.correct}/${r.total}`, `${r.score}%`]
+                .forEach(value => { row.insertCell().textContent = value; });
+        });
+        const sum = key => results.reduce((t, r) => t + r[key], 0);
+        $('summary-totals').innerHTML = `
+            <div>Tempo Totale: <strong>${sum('seconds')}s</strong></div>
+            <div>Mosse Totali: <strong>${sum('moves')}</strong></div>
+            <div>Aiuti Totali: <strong>${sum('helps')}</strong></div>
+            <div>Punteggio: <strong>${Math.round(sum('score') / results.length)}%</strong></div>`;
+    }
+
+    // --- Aiuto: tieni premuto per vedere le frecce giuste ---
+    function startHelp(e) {
+        if (isChecked || isLoading || showingHelp || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        showingHelp = true;
+        if (e.pointerId !== undefined) revealBtn.setPointerCapture(e.pointerId);
+        playSound('help');
+        helps++;
+        drawLines(); updateUI();
+    }
+    function endHelp() {
+        if (!showingHelp) return;
+        showingHelp = false;
+        drawLines();
+    }
+    revealBtn.addEventListener('pointerdown', startHelp);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(ev => revealBtn.addEventListener(ev, endHelp));
+    revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+    revealBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHelp(e); });
+    revealBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') endHelp(); });
+    revealBtn.addEventListener('click', () => {
+        if (!isChecked) return;
+        if (roundIndex < rounds.length - 1) loadRound(roundIndex + 1);
+        else showSummary();
+    });
+
+    checkBtn.addEventListener('click', handleCheck);
+    window.addEventListener('resize', drawLines);
+
+    async function initGame() {
+        const file = new URLSearchParams(location.search).get('json') ?? DEFAULT_JSON;
+        try {
+            const rest = file.replace(/^(?:\.{1,2}\/)+/, '');
+            if (!/^[\p{L}\p{N}_\-. /]+\.json$/iu.test(file) || file.includes('//') || rest.split('/').includes('..')) {
+                throw new Error('Percorso JSON non valido');
+            }
+            const response = await fetch(file);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            const isText = s => typeof s === 'string' && s.trim() !== '';
+            rounds = (data.rounds || []).filter(r => r && Array.isArray(r.markers) && Array.isArray(r.actions) &&
+                r.markers.length === r.actions.length && r.markers.length >= 2 && r.markers.length <= 6 &&
+                r.markers.every(isText) && r.actions.every(isText));
+            if (!rounds.length) throw new Error('Nessun round valido');
+
+            shuffle(rounds);
+            instruction = data.instruction || DEFAULT_INSTRUCTION;
+            label = data.label || DEFAULT_LABEL;
+            if (data.title) $('game-title').textContent = data.title;
+            isLoading = false;
+            loadRound(0);
+        } catch (err) {
+            console.error(`Could not load ${file}:`, err);
+            banner('Errore nel caricamento del gioco.');
+        }
+        document.body.classList.add('loaded');
+    }
+
+    initGame();
+});
+</script>
+</body>
+</html>

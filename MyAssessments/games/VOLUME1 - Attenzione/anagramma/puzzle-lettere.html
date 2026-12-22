@@ -101,19 +101,9 @@
             border-color: var(--text);
             background: var(--accent);
             color: var(--text);
-
             transform: translateY(-4px);
             box-shadow: var(--shadow-md);
             z-index: 5;
-                /*
-            border-color: var(--accent);
-            background: var(--grid-btn-hovered);
-            outline: 2px solid #f59e0b;
-            outline-offset: 2px;
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-md);
-            z-index: 5;
-            */
         }
 
         #sort-container .card.swapped {
@@ -307,7 +297,7 @@
 
     </style>
 
-<style>
+    <style>
 
         .cool-btn {
             display: inline-flex;
@@ -402,7 +392,7 @@
     <div class="controls" id="action-controls">
         <button id="reveal-btn" class="cool-btn">
             <i id="btn-icon" class="fa fa-lightbulb-o"></i>
-            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+            <span class="btn-text">Tieni premuto per un aiuto!</span>
         </button>
     </div>
 
@@ -450,6 +440,9 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
+    // Se sound.js non viene caricato, il gioco continua senza audio
+    if (typeof window.safePlay !== 'function') window.safePlay = () => {};
+
     // --- Elementi ---
     const revealBtn = document.getElementById('reveal-btn');
     const revealOverlay = document.getElementById('reveal-overlay');
@@ -494,12 +487,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let selectedIndex = null;   // carta selezionata (click/tocco) in attesa di uno scambio
     let elapsedSeconds = 0;
     let elapsedTimerInterval = null;
+    let startTime = 0;
     let moveCount = 0;
     let revealCount = 0;
     let finalScore = 0;
     let wordCompleted = false;
     let isRevealing = false;
-    let buttonMode = 'help'; // 'help' | 'next' | 'done'
+    let helpLockedUntil = 0;     // evita che un doppio clic su "Prossimo round" usi un aiuto
+    let ignoreNextClick = false; // la parola è stata completata mentre si teneva premuto Help
+    let buttonMode = 'help';     // 'help' | 'next' | 'done'
     let words = [];
     let roundIndex = 0;
     let results = [];
@@ -516,7 +512,7 @@ document.addEventListener('DOMContentLoaded', () => {
         buttonMode = mode;
 
         const texts = {
-            help: { icon: 'fa-lightbulb-o', text: 'Clicca qui per avere un aiuto!' },
+            help: { icon: 'fa-lightbulb-o', text: 'Tieni premuto per un aiuto!' },
             next: { icon: 'fa-arrow-right', text: 'Prossimo round' },
             done: { icon: 'fa-check',       text: 'Fatto' }
         };
@@ -536,14 +532,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (timeValueEl) timeValueEl.textContent = elapsedSeconds + 's';
     }
 
+    // Il tempo viene calcolato dall'orologio: resta esatto anche con la scheda in background
+    function tickTimer() {
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        updateTimerDisplay();
+    }
+
     function startElapsedTimer() {
         stopElapsedTimer();
-        elapsedSeconds = 0;
-        updateTimerDisplay();
-        elapsedTimerInterval = setInterval(() => {
-            elapsedSeconds++;
-            updateTimerDisplay();
-        }, 1000);
+        startTime = Date.now();
+        tickTimer();
+        elapsedTimerInterval = setInterval(tickTimer, 250);
     }
 
     function updateMovesDisplay() {
@@ -577,13 +576,12 @@ document.addEventListener('DOMContentLoaded', () => {
         return arr;
     }
 
-    // Come shuffleArray, ma evita (quando possibile) di restituire l'ordine già corretto
+    // Come shuffleArray, ma non restituisce mai l'ordine già corretto
+    // (le parole con un solo tipo di lettera vengono scartate in loadWords)
     function shuffleDifferent(chars) {
         const original = chars.join('');
-        const canDiffer = new Set(chars).size > 1;
         let result = shuffleArray(chars);
-        let tries = 0;
-        while (canDiffer && result.join('') === original && tries++ < 20) {
+        while (result.join('') === original) {
             result = shuffleArray(chars);
         }
         return result;
@@ -697,7 +695,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function syncSort(pop = []) {
         // Wrong move = neither swapped card landed in its correct position
         const wrongMove = pop.length > 0 && pop.every(i => current[i] !== expected[i]);
-        if (wrongMove) safePlay('error');   // <-- add this
+        if (wrongMove) safePlay('error');
         Array.from(sortContainer.children).forEach((card, i) => {
             applyCardState(card, i);
             if (pop.includes(i)) {
@@ -726,6 +724,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function swapCards(a, b) {
         if (wordCompleted || a === b) return;
 
+        // Due lettere uguali: non cambia nulla, quindi non è una mossa
+        if (current[a] === current[b]) {
+            selectedIndex = null;
+            updateSelection();
+            return;
+        }
+
         const wasCorrect = current.map((c, i) => c === expected[i]);
         [current[a], current[b]] = [current[b], current[a]];
         selectedIndex = null;
@@ -740,8 +745,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Segno di spunta sulle lettere appena arrivate nella posizione giusta
         current.forEach((c, i) => {
-            if (c === expected[i] && !wasCorrect[i]) 
-            {
+            if (c === expected[i] && !wasCorrect[i]) {
                 if (!soundPlayed) {
                     safePlay(isWordComplete ? 'next_round' : 'correct');
                     soundPlayed = true;
@@ -750,7 +754,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        if (current.join('') === originalTextString) completeWord();
+        if (isWordComplete) completeWord();
     }
 
     function computeScore() {
@@ -762,7 +766,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function completeWord() {
         wordCompleted = true;
         selectedIndex = null;
+        tickTimer();
         stopElapsedTimer();
+        if (isRevealing) ignoreNextClick = true;
         hideReveal();
         updateProgressDisplay();
 
@@ -824,9 +830,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function showReveal(e) {
         if (buttonMode !== 'help' || isRevealing || wordCompleted) return;
+        if (performance.now() < helpLockedUntil) return;
         isRevealing = true;
 
-        if (e && e.pointerId && revealBtn) {
+        if (e?.pointerId !== undefined && revealBtn) {
             try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
         }
 
@@ -850,7 +857,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!isRevealing) return;
         isRevealing = false;
 
-        if (e && e.pointerId && revealBtn) {
+        if (e?.pointerId !== undefined && revealBtn) {
             try { revealBtn.releasePointerCapture(e.pointerId); } catch (_) {}
         }
 
@@ -861,6 +868,7 @@ document.addEventListener('DOMContentLoaded', () => {
         revealBtn.addEventListener('pointerdown', (e) => {
             // Solo il tasto principale (o il tocco): niente aiuti con clic destro/centrale
             if (e.button !== 0) return;
+            ignoreNextClick = false;
             showReveal(e);
         });
         revealBtn.addEventListener('pointerup', (e) => hideReveal(e));
@@ -869,7 +877,10 @@ document.addEventListener('DOMContentLoaded', () => {
         revealBtn.addEventListener('contextmenu', e => e.preventDefault());
 
         revealBtn.addEventListener('keydown', (e) => {
-            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) showReveal(e);
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                ignoreNextClick = false;
+                showReveal(e);
+            }
         });
         revealBtn.addEventListener('keyup', (e) => {
             if (e.key === ' ' || e.key === 'Enter') hideReveal(e);
@@ -877,8 +888,16 @@ document.addEventListener('DOMContentLoaded', () => {
         revealBtn.addEventListener('blur', (e) => hideReveal(e));
 
         revealBtn.addEventListener('click', () => {
-            if (buttonMode === 'next') loadRound(roundIndex + 1);
-            else if (buttonMode === 'done') showSummaryScreen();
+            if (ignoreNextClick) {
+                ignoreNextClick = false;
+                return;
+            }
+            if (buttonMode === 'next') {
+                helpLockedUntil = performance.now() + 500;
+                loadRound(roundIndex + 1);
+            } else if (buttonMode === 'done') {
+                showSummaryScreen();
+            }
         });
     }
 
@@ -925,14 +944,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (summaryScreen) summaryScreen.style.display = 'block';
     }
 
-    function restartGame() {
-        if (summaryScreen) summaryScreen.style.display = 'none';
-        hiddenOnSummary.forEach(el => { if (el) el.style.display = ''; });
-        results = [];
-        words = shuffleArray(words);
-        loadRound(0); // updateHint() gestisce di nuovo la visibilità del suggerimento
-    }
-
     function showLoadError() {
         stopElapsedTimer();
         [puzzleWorkspace, gameStats, actionControls, progressTitle, progressContainer, hintEl]
@@ -962,7 +973,8 @@ document.addEventListener('DOMContentLoaded', () => {
             .map(w => (w && typeof w === 'object')
                 ? { text: lower(w.word ?? w.text), hint: clean(w.hint) }
                 : { text: lower(w), hint: '' })
-            .filter(w => w.text);
+            // Servono almeno due lettere diverse, altrimenti la parola è già risolta
+            .filter(w => new Set(w.text).size > 1);
         if (!list.length) throw new Error('Nessuna parola valida nel file');
 
         if (data.title && gameTitle) {
