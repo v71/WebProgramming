@@ -111,13 +111,16 @@
             cursor: pointer;
         }
 
-        #sort-container .card:hover:not(.correct):not(.locked):not(.selected) {
-            border-color: var(--grid-btn-hovered-border-color);
-            background: var(--grid-btn-hovered);
-            color: var(--grid-btn-hovered-text);
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-md);
-            z-index: 5;
+        /* Hover only with a real pointer, so it doesn't stick after a tap */
+        @media (hover: hover) {
+            #sort-container .card:hover:not(.correct):not(.locked):not(.selected) {
+                border-color: var(--grid-btn-hovered-border-color);
+                background: var(--grid-btn-hovered);
+                color: var(--grid-btn-hovered-text);
+                transform: translateY(-4px);
+                box-shadow: var(--shadow-md);
+                z-index: 5;
+            }
         }
 
         /* Letter already in the right position: green */
@@ -484,6 +487,9 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
+    // Se sound.js non viene caricato, il gioco continua senza suoni
+    if (typeof window.safePlay !== 'function') window.safePlay = () => {};
+
     // --- Elementi ---
     const revealBtn = document.getElementById('reveal-btn');
     const revealOverlay = document.getElementById('reveal-overlay');
@@ -539,6 +545,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let words = [];
     let roundIndex = 0;
     let results = [];
+    let parMoves = 0;           // mosse senza penalità per la parola corrente
+    let helpReadyAt = 0;        // evita che un doppio clic su "Prossimo round" usi un aiuto
 
     const BUTTON_ICONS = ['fa-lightbulb-o', 'fa-arrow-right', 'fa-check'];
 
@@ -645,6 +653,7 @@ document.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
+                if (e.repeat) return;
                 handler(e);
             }
         });
@@ -733,7 +742,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function syncSort(pop = []) {
         // Wrong move = neither swapped card landed in its correct position
         const wrongMove = pop.length > 0 && pop.every(i => current[i] !== expected[i]);
-        if (wrongMove) safePlay('error');   // <-- add this
+        if (wrongMove) safePlay('error');
         Array.from(sortContainer.children).forEach((card, i) => {
             applyCardState(card, i);
             if (pop.includes(i)) {
@@ -762,6 +771,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function swapCards(a, b) {
         if (wordCompleted || a === b) return;
 
+        // Scambiare due lettere identiche non è una mossa
+        if (current[a] === current[b]) {
+            selectedIndex = null;
+            updateSelection();
+            return;
+        }
+
         const wasCorrect = current.map((c, i) => c === expected[i]);
         [current[a], current[b]] = [current[b], current[a]];
         selectedIndex = null;
@@ -787,11 +803,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        if (current.join('') === originalTextString) completeWord();
+        if (isWordComplete) completeWord();
     }
 
     function computeScore() {
-        const extraMoves = Math.max(0, moveCount - originalTextString.length);
+        const extraMoves = Math.max(0, moveCount - parMoves);
         const raw = 100 - extraMoves * 5 - revealCount * 10 - Math.floor(elapsedSeconds / 2);
         return Math.max(0, raw);
     }
@@ -874,6 +890,10 @@ document.addEventListener('DOMContentLoaded', () => {
         selectedIndex = null;
         current = shuffleDifferent(expected);
 
+        const misplaced = current.filter((c, i) => c !== expected[i]).length;
+        parMoves = Math.max(1, misplaced - 1);
+        helpReadyAt = index > 0 ? performance.now() + 500 : 0;
+
         updateMovesDisplay();
         updateRevealsDisplay();
         setButtonMode('help');
@@ -887,6 +907,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function showReveal(e) {
         if (buttonMode !== 'help' || isRevealing || wordCompleted) return;
+        if (performance.now() < helpReadyAt) return;
         isRevealing = true;
 
         if (e && e.pointerId && revealBtn) {
@@ -988,14 +1009,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (summaryScreen) summaryScreen.style.display = 'block';
     }
 
-    function restartGame() {
-        if (summaryScreen) summaryScreen.style.display = 'none';
-        hiddenOnSummary.forEach(el => { if (el) el.style.display = ''; });
-        results = [];
-        words = shuffleArray(words);
-        loadRound(0); // updateClue() gestisce di nuovo la visibilità del suggerimento
-    }
-
     function showLoadError() {
         stopElapsedTimer();
         [puzzleWorkspace, gameStats, actionControls, progressTitle, progressContainer, clueBox]
@@ -1025,7 +1038,8 @@ document.addEventListener('DOMContentLoaded', () => {
             .map(w => (w && typeof w === 'object')
                 ? { text: lower(w.word ?? w.text), hint: clean(w.hint), image: clean(w.image) }
                 : { text: lower(w), hint: '', image: '' })
-            .filter(w => w.text);
+            // Servono almeno due lettere diverse, altrimenti non c'è nulla da scambiare
+            .filter(w => new Set(Array.from(w.text)).size > 1);
         if (!list.length) throw new Error('Nessuna parola valida nel file');
 
         if (data.title && gameTitle) {

@@ -265,6 +265,10 @@
             cursor: default;
         }
 
+         #action-controls {
+            margin-bottom: 16px;
+        }
+        
         /* Messaggi di errore / stato (es. JSON non caricato) */
         #game-message {
             display: none;
@@ -278,7 +282,17 @@
             .list-btn, .drop-cell { font-size: 1rem; }
         }
 
-    </style>
+        /* ===== Layout compatto ===== */
+        :root { --cell-h: clamp(34px, 5.5vh, 48px); }
+        body { padding-top: 8px !important; padding-bottom: 8px !important; }
+
+        /* Anche sul telefono le colonne restano affiancate */
+        @media (max-width: 700px) {
+            #game-area { flex-direction: row; align-items: flex-start; }
+            .list-btn, .drop-cell { padding: 0 6px; font-size: 0.85rem; }
+        }
+
+</style>
 
 
 </head>
@@ -303,9 +317,9 @@
     </div>
 
     <!-- INFORMATION / INSTRUCTION BOX -->
-    <!--<div id="instruction-banner">
-       Instruzion banner
-    </div>-->
+    <div id="instruction-banner">
+       Caricamento...
+    </div>
 
     <div class="controls" id="action-controls">
         <button id="reveal-btn" class="cool-btn">

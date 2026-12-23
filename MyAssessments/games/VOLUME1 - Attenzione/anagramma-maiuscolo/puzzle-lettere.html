@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Puzzle di Lettere</title>
 
-     <!-- 1. Includi qui il file esterno condiviso -->
+    <!-- 1. Includi qui il file esterno condiviso -->
     <script src="../../js/checkmark.js"></script>
     <script src="../../js/celebrazion.js"></script>
     <!-- SOUNDS -->
     <script src="../../js/sound.js"></script>
-    
+
     <link href="../stylesheet.css" rel="stylesheet">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
@@ -114,19 +114,9 @@
             border-color: var(--text);
             background: var(--accent);
             color: var(--text);
-
             transform: translateY(-4px);
             box-shadow: var(--shadow-md);
             z-index: 5;
-                /*
-            border-color: var(--accent);
-            background: var(--grid-btn-hovered);
-            outline: 2px solid #f59e0b;
-            outline-offset: 2px;
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-md);
-            z-index: 5;
-            */
         }
 
         #sort-container .card.swapped {
@@ -302,10 +292,6 @@
             color: var(--accent);
         }
 
-        #restart-btn {
-            margin-top: 24px;
-        }
-
         button:hover {
             filter: brightness(1.05);
         }
@@ -324,7 +310,7 @@
 
     </style>
 
-<style>
+    <style>
 
         .cool-btn {
             display: inline-flex;
@@ -353,7 +339,6 @@
         }
 
         /* Icona del pulsante Help: niente contorno ereditato, tratto più sottile */
-
         #reveal-btn .fa {
             font-size: 25px;
             line-height: 1;
@@ -385,7 +370,7 @@
             transition: none !important;
         }
 
-</style>
+    </style>
 
     <style>
 
@@ -395,8 +380,8 @@
 
         /* Red flash for a wrong move. !important is needed to beat the hover rule */
         #sort-container .card.wrong {
-            background-color: var( --grid-btn-wrong) !important;
-            border-color:var(--grid-btn-wrong-border-color) !important;
+            background-color: var(--grid-btn-wrong) !important;
+            border-color: var(--grid-btn-wrong-border-color) !important;
             color: var(--grid-btn-wrong-text) !important;
         }
 
@@ -423,7 +408,7 @@
         </button>
     </div>
 
-    <h2 id="hint-style" ></h2>
+    <h2 id="hint-style"></h2>
 
     <div id="puzzle-workspace" class="section-wrapper" style="align-items: center;">
         <div class="section-wrapper">
@@ -471,6 +456,9 @@
     <script>
 
 document.addEventListener('DOMContentLoaded', () => {
+
+    // Se sound.js non si carica, il gioco continua senza suoni
+    if (typeof safePlay !== 'function') window.safePlay = () => {};
 
     // --- Elementi ---
     const revealBtn = document.getElementById('reveal-btn');
@@ -563,10 +551,12 @@ document.addEventListener('DOMContentLoaded', () => {
         stopElapsedTimer();
         elapsedSeconds = 0;
         updateTimerDisplay();
+        // Calcola il tempo dall'orologio: resta preciso anche con la scheda in background
+        const start = Date.now();
         elapsedTimerInterval = setInterval(() => {
-            elapsedSeconds++;
+            elapsedSeconds = Math.floor((Date.now() - start) / 1000);
             updateTimerDisplay();
-        }, 1000);
+        }, 250);
     }
 
     function updateMovesDisplay() {
@@ -700,7 +690,7 @@ document.addEventListener('DOMContentLoaded', () => {
         card.setAttribute('aria-pressed', String(i === selectedIndex));
     }
 
-     // Crea le carte una sola volta per round
+    // Crea le carte una sola volta per round
     function renderSort() {
         sortContainer.innerHTML = '';
 
@@ -717,11 +707,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Aggiorna le carte esistenti sul posto: le transizioni CSS restano fluide
     // anche se il mouse è già sopra una carta.
-   
     function syncSort(pop = []) {
         // Wrong move = neither swapped card landed in its correct position
         const wrongMove = pop.length > 0 && pop.every(i => current[i] !== expected[i]);
-        if (wrongMove) safePlay('error');   // <-- add this
+        if (wrongMove) safePlay('error');
         Array.from(sortContainer.children).forEach((card, i) => {
             applyCardState(card, i);
             if (pop.includes(i)) {
@@ -750,6 +739,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function swapCards(a, b) {
         if (wordCompleted || a === b) return;
 
+        // Due lettere uguali: non cambia nulla, quindi non conta come mossa
+        if (current[a] === current[b]) {
+            selectedIndex = null;
+            updateSelection();
+            return;
+        }
+
         const wasCorrect = current.map((c, i) => c === expected[i]);
         [current[a], current[b]] = [current[b], current[a]];
         selectedIndex = null;
@@ -765,17 +761,15 @@ document.addEventListener('DOMContentLoaded', () => {
         // Segno di spunta sulle lettere appena arrivate nella posizione giusta
         current.forEach((c, i) => {
             if (c === expected[i] && !wasCorrect[i]) {
-            
                 if (!soundPlayed) {
                     safePlay(isWordComplete ? 'next_round' : 'correct');
                     soundPlayed = true;
                 }
-
                 playCheckmark(sortContainer.children[i]);
             }
         });
 
-        if (current.join('') === originalTextString) completeWord();
+        if (isWordComplete) completeWord();
     }
 
     function computeScore() {
@@ -866,7 +860,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         safePlay('help');
-        
+
         revealCount++;
         updateRevealsDisplay();
 
@@ -960,14 +954,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (summaryScreen) summaryScreen.style.display = 'block';
     }
 
-    function restartGame() {
-        if (summaryScreen) summaryScreen.style.display = 'none';
-        hiddenOnSummary.forEach(el => { if (el) el.style.display = ''; });
-        results = [];
-        words = shuffleArray(words);
-        loadRound(0); // updateHint() gestisce di nuovo la visibilità del suggerimento
-    }
-
     function showLoadError() {
         stopElapsedTimer();
         [puzzleWorkspace, gameStats, actionControls, progressTitle, progressContainer, hintEl]
@@ -1028,7 +1014,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initGame();
 });
 
-</script>
+    </script>
 
 </body>
 </html>

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Il mercato delle cassette</title>
+<script src="../../js/checkmark.js"></script>
+<script src="../../js/celebrazion.js"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<link href="../stylesheet.css" rel="stylesheet">
+<style>
+    #game-area {
+        width: 100%; max-width: 720px; height: 450px; max-height: 450px;
+        margin: 14px 0; padding: 12px; overflow: hidden;
+        background: var(--game-area-background);
+        border: 2px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-md);
+    }
+/*    .frame { height: 100%; display: grid; grid-template-columns: 40% 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 8px 24px; transition: opacity .25s; }*/
+    .frame.fade-out { opacity: 0; }
+ /*   .toprow { padding: 8px 0 0 30px; text-align: left; }*/
+    .order { display: flex; flex-direction: column; align-items: flex-start; font-size: 3.2rem; font-weight: 700; line-height: 1.2; }
+  /*  .order img { order: -1; width: 100%; max-width: 234px; aspect-ratio: 1; object-fit: contain; margin-bottom: 10px; }*/
+    .order img { border: 2px solid var(--border); border-radius: 22px; }
+    .sentence { margin: 0; font-size: 1.4rem; color: var(--text); }
+    
+    
+    .frame { height: 100%; display: grid; grid-template-columns: auto auto; justify-content: center; grid-template-rows: minmax(0, 1fr) auto; gap: 8px 24px; transition: opacity .25s; }
+    .toprow { padding-top: 8px; text-align: left; }
+    .order img { order: -1; width: 234px; aspect-ratio: 1; object-fit: contain; margin-bottom: 10px; }
+
+    /*
+    .main {
+        min-height: 0; margin-right: 20px; padding: 8px 16px;
+        background: var(--summary-background); border: 2px solid var(--border); border-radius: 22px;
+    }
+    .crate {
+        height: 100%; display: grid; grid-auto-flow: column;
+        grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(5, minmax(0, 1fr));
+        gap: 6px 16px; padding: 6px 18px;
+        background: var(--summary-background); border-radius: 22px;
+    }
+    */
+    .main {
+        justify-self: center; min-height: 0; padding: 12px;
+        background: var(--summary-background); border: 2px solid var(--border); border-radius: 22px;
+    }
+    .crate {
+        height: 100%; display: grid; grid-auto-flow: column;
+        grid-template-columns: repeat(2, minmax(0, 140px)); grid-template-rows: repeat(5, minmax(0, 1fr));
+        gap: 6px 16px;
+    }
+
+    .cell {
+        position: relative; min-height: 0; padding: 0; cursor: pointer;
+        background: var(--correct); border: 2px solid var(--border); border-radius: 14px;
+    }
+    .cell:hover, .cell:focus-visible { border-color: var(--grid-btn-hovered); }
+    .cell img { position: absolute; top: 4px; left: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; }
+    .cell img.ghost { opacity: .35; }
+    .cell.help { border-color: var(--grid-btn-help); }
+    .bottomrow { grid-column: 1 / -1; display: flex; justify-content: center; gap: 12px; }
+    .bottomrow .cool-btn { font-size: 1.2rem; padding: 10px 28px; }
+    #btn-check { background: var(--accent-3); }
+    .cool-btn:disabled { opacity: .5; }
+
+    #game-area { width: fit-content; max-width: 100%; padding: 12px 32px; }
+.toprow { width: 234px; }
+.crate { grid-template-columns: repeat(2, 140px); }
+
+</style>
+</head>
+<body>
+<h1 id="game-title">Il mercato delle cassette</h1>
+<div id="game-stats">
+    <span>Round: <strong id="progress-value">0</strong></span>
+    <span>Tempo: <strong id="time-value">0s</strong></span>
+    <span>Tentativi: <strong id="moves-value">0</strong></span>
+    <span>Aiuti: <strong id="reveals-value">0</strong></span>
+</div>
+<h3 id="instruction-banner">Caricamento...</h3>
+<div class="controls" id="action-controls">
+    <button id="reveal-btn" class="cool-btn" disabled>
+        <i class="fa fa-lightbulb-o"></i> <span class="btn-text">Help!</span>
+    </button>
+</div>
+<div id="game-area"></div>
+<h2 id="progress-title">Progresso</h2>
+<div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+
+<div id="summary-screen">
+    <h2>Hai completato tutto! 🎉</h2>
+    <p>Ecco il riepilogo delle tue prestazioni:</p>
+    <table class="summary-table">
+        <thead><tr><th>Round</th><th>Tempo</th><th>Tentativi</th><th>Errori</th><th>Aiuti</th><th>Metric</th></tr></thead>
+        <tbody id="summary-tbody"></tbody>
+    </table>
+    <div class="summary-totals" id="summary-totals"></div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const area = $('game-area'), helpBtn = $('reveal-btn');
+    const WORDS = ['zero','uno','due','tre','quattro','cinque','sei','sette','otto','nove','dieci'];
+
+    let fruits = {}, imagePath, rounds = [], results = [];
+    let r = 0, s = 0, stats, timer, order, filled, locked, peeking = false, mode = 'help';
+
+    const banner = txt => $('instruction-banner').textContent = txt;
+    const countBanner = () => banner('Aggiungi il numero di frutti indicati.');
+
+    function shuffle(list) {
+        const a = [...list];
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function setButtonState(state) {
+        mode = state;
+        helpBtn.querySelector('.btn-text').textContent = { help: 'Help!', next: 'Prossimo round', done: 'Fatto' }[state];
+        helpBtn.querySelector('i').className = 'fa ' + { help: 'fa-lightbulb-o', next: 'fa-play', done: 'fa-check' }[state];
+        helpBtn.disabled = false;
+    }
+
+    function frame({ top = '', main = '', bottom = '' }) {
+        area.innerHTML = `<div class="frame"><div class="toprow">${top}</div>
+            <div class="main">${main}</div><div class="bottomrow">${bottom}</div></div>`;
+    }
+
+    function transitionTo(fn) {
+        area.firstElementChild.classList.add('fade-out');
+        setTimeout(() => {
+            fn();
+            const f = area.firstElementChild;
+            f.classList.add('fade-out');
+            f.offsetWidth;
+            f.classList.remove('fade-out');
+        }, 250);
+    }
+
+    function updateStats() {
+        $('time-value').textContent = stats.seconds + 's';
+        $('moves-value').textContent = stats.moves;
+        $('reveals-value').textContent = stats.helps;
+    }
+
+    function fruitImg() {
+        const img = document.createElement('img');
+        img.src = imagePath + order.fruit.file;
+        img.alt = order.fruit.one;
+        img.draggable = false;
+        return img;
+    }
+
+    function startRound() {
+        s = 0;
+        stats = { seconds: 0, moves: 0, helps: 0 };
+        $('progress-value').textContent = `${r + 1} / ${rounds.length}`;
+        updateStats();
+        timer = setInterval(() => { stats.seconds++; updateStats(); }, 1000);
+        setButtonState('help');
+        drawOrder();
+    }
+
+    function drawOrder() {
+        order = rounds[r][s];
+        filled = Array(10).fill(false);
+        locked = peeking = false;
+        frame({
+            top: '<div class="order"><span></span></div><p class="sentence"></p>',
+            main: '<div class="crate">' + filled.map((_, i) =>
+                `<button class="cell" data-i="${i}" aria-label="Casella ${i + 1}"></button>`).join('') + '</div>',
+            bottom: `<button class="cool-btn" id="btn-empty"><i class="fa fa-undo"></i> Svuota</button>
+                     <button class="cool-btn" id="btn-check"><i class="fa fa-check"></i> Ecco!</button>`
+        });
+        const { n, fruit } = order;
+        area.querySelector('.order span').textContent = n;
+        area.querySelector('.order').appendChild(fruitImg());
+        area.querySelector('.sentence').textContent =
+            `Vorrei ${n === 1 ? fruit.article + fruit.one : WORDS[n] + ' ' + fruit.many}`;
+
+        area.querySelectorAll('.cell').forEach(c => c.addEventListener('click', () => {
+            if (locked) return;
+            filled[c.dataset.i] = !filled[c.dataset.i];
+            drawCells();
+            countBanner();
+        }));
+        $('btn-empty').addEventListener('click', () => {
+            if (locked) return;
+            filled.fill(false);
+            drawCells();
+            countBanner();
+        });
+        $('btn-check').addEventListener('click', verify);
+        countBanner();
+    }
+
+    // Con l'aiuto: la quantità richiesta appare in ordine, dalla prima casella
+    function drawCells() {
+        area.querySelectorAll('.cell').forEach((c, i) => {
+            const show = peeking ? i < order.n : filled[i];
+            c.replaceChildren();
+            c.classList.toggle('help', peeking && show);
+            if (!show) return;
+            const img = fruitImg();
+            if (peeking) img.className = 'ghost';
+            c.appendChild(img);
+        });
+    }
+
+    async function verify() {
+        if (locked) return;
+        stats.moves++;
+        updateStats();
+        if (filled.filter(Boolean).length !== order.n) {
+            banner('Non ancora: conta di nuovo e riprova.');
+            $('btn-check').animate(
+                [0, -10, 10, -8, 8, 0].map(x => ({ transform: `translateX(${x}px)` })), 400);
+            return;
+        }
+
+        locked = true;
+        area.querySelectorAll('.bottomrow button').forEach(b => b.disabled = true);
+        const last = s === rounds[r].length - 1;
+        if (last) {
+            clearInterval(timer);
+            helpBtn.disabled = true;
+        }
+        try {
+            if (typeof Checkmark !== 'undefined') {
+                await Checkmark.show({ element: area.querySelector('.order'), size: 48, rise: 40, duration: 1200 });
+            } else {
+                await new Promise(res => setTimeout(res, 900));
+            }
+        } catch (err) { console.warn(err); }
+
+        if (!last) {
+            s++;
+            transitionTo(drawOrder);
+            return;
+        }
+
+        const count = rounds[r].length;
+        results.push({
+            label: `Round ${r + 1}`, seconds: stats.seconds, moves: stats.moves,
+            errors: stats.moves - count, helps: stats.helps, metric: count / stats.moves * 100
+        });
+        $('progress-bar-fill').style.width = ((r + 1) / rounds.length * 100) + '%';
+        const finished = r === rounds.length - 1;
+        setButtonState(finished ? 'done' : 'next');
+        banner(finished ? 'Ben fatto! Premi "Fatto".' : 'Round completato!');
+        if (finished && typeof Confetti !== 'undefined') {
+            try { await Confetti.burst({ origin: { x: .5, y: .5 }, angle: 90, spread: 60, count: 90 }); }
+            catch (err) { console.warn(err); }
+        }
+    }
+
+    function addRow(values, errors) {
+        const tr = document.createElement('tr');
+        values.forEach((v, i) => {
+            const td = document.createElement('td');
+            td.textContent = v;
+            if (i === 3) td.style.color = errors ? 'var(--wrong)' : 'var(--accent-3)';
+            tr.appendChild(td);
+        });
+        $('summary-tbody').appendChild(tr);
+    }
+
+    function showSummary() {
+        ['game-title', 'game-stats', 'instruction-banner', 'action-controls', 'game-area', 'progress-title']
+            .forEach(id => $(id).style.display = 'none');
+        document.querySelector('.progress-bar-container').style.display = 'none';
+        const sum = key => results.reduce((t, x) => t + x[key], 0);
+        results.forEach(x => addRow(
+            [x.label, x.seconds + 's', x.moves, x.errors, x.helps, x.metric.toFixed(1)], x.errors));
+        addRow(['Totale', sum('seconds') + 's', sum('moves'), sum('errors'), sum('helps'), ''], sum('errors'));
+        const score = Math.min(100, Math.max(0, sum('metric') / results.length));
+        $('summary-totals').textContent = `Punteggio: ${score.toFixed(1)} / 100`;
+        $('summary-screen').style.display = 'block';
+    }
+
+    // Help: tieni premuto
+    function peek(on) {
+        if (!order || locked || on === peeking) return;
+        if (on) {
+            if (mode !== 'help' || helpBtn.disabled) return;
+            stats.helps++;
+            updateStats();
+        }
+        peeking = on;
+        drawCells();
+    }
+
+    helpBtn.addEventListener('pointerdown', () => peek(true));
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+        helpBtn.addEventListener(ev, () => peek(false)));
+    helpBtn.addEventListener('click', () => {
+        if (mode === 'next') {
+            r++;
+            setButtonState('help');
+            transitionTo(startRound);
+        } else if (mode === 'done') {
+            showSummary();
+        }
+    });
+
+    async function init() {
+        try {
+            const file = new URLSearchParams(location.search).get('json') || 'ten-frame-market.json';
+            const res = await fetch(file);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            imagePath = data.imagePath || '../../images/frutti/';
+            fruits = data.fruits;
+
+            const valid = data.orders
+                .map(([id, n]) => ({ fruit: fruits[id], n }))
+                .filter(o => o.fruit && Number.isInteger(o.n) && o.n >= 1 && o.n <= 10);
+            const per = data.perRound || 5;
+            const total = Math.min(data.rounds || 6, Math.floor(valid.length / per));
+            const pool = shuffle(valid);
+            for (let i = 0; i < total; i++) rounds.push(pool.slice(i * per, (i + 1) * per));
+            if (!rounds.length) throw new Error('Ordini insufficienti');
+
+            if (data.title) $('game-title').textContent = data.title;
+            startRound();
+        } catch (err) {
+            console.error(err);
+            banner('Errore nel caricamento del gioco.');
+        }
+        document.body.classList.add('loaded');
+    }
+
+    init();
+});
+</script>
+</body>
+</html>

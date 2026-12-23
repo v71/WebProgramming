@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>La linea dei salti</title>
+<script src="../../js/checkmark.js"></script>
+<script src="../../js/celebrazion.js"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<link href="../stylesheet.css" rel="stylesheet">
+<style>
+    #game-area {
+        width: 100%; max-width: 720px; height: 450px; max-height: 450px;
+        margin: 14px 0; padding: 16px; overflow: hidden;
+        background: var(--game-area-background);
+        border: 2px solid var(--border); border-radius: 20px;
+        box-shadow: var(--shadow-md);
+    }
+    .frame { height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; transition: opacity .25s; }
+    .frame.fade-out { opacity: 0; }
+    .toprow { text-align: center; }
+    .main { width: 100%; }
+    .bottomrow { display: flex; flex-wrap: wrap; gap: 5px 12px; justify-content: center; }
+    .bottomrow::after { content: ""; flex-basis: 100%; order: 1; }
+    #btn-check { order: 2; }
+    .equation { margin: 0; font-size: 3rem; line-height: 1.1; font-weight: 700; }
+
+    /*
+    .hint { margin: 0; font-size: 1.3rem; min-height: 1.5em; visibility: hidden; }
+    */
+    
+    .hint {
+            margin: 0 0 10px;
+            font-size: 1.3rem;
+            font-weight: 400;
+            letter-spacing: -0.5px;
+            color: var(--accent);
+            text-align: center;
+            text-shadow:
+                -2px -2px 0 #000,
+                 2px -2px 0 #000,
+                -2px  2px 0 #000,
+                 2px  2px 0 #000,
+                 0px 4px 8px rgba(0, 0, 0, 0.5);
+            min-height: 1.5em;
+            visibility: hidden;
+    }
+
+    .hint.peek { visibility: visible; }
+    .line { width: 100%; max-height: 180px; display: block; }
+    .line text { fill: var(--text); font-size: 22px; font-weight: 700; text-anchor: middle; }
+    .ruler { fill: var(--summary-background); stroke: var(--border); stroke-width: 3; }
+    .tick { stroke: var(--text); stroke-width: 1; }
+    .tick.major { stroke-width: 3; }
+    .target { fill: var(--accent-3); stroke: var(--text); stroke-width: 3; visibility: hidden; }
+    .target.peek { visibility: visible; }
+    .dot { transition: transform .35s ease; }
+    .dot circle { fill: var(--accent); stroke: var(--border); stroke-width: 3; }
+    .dot.hop circle { animation: hop .35s ease; }
+    @keyframes hop { 50% { transform: translateY(-40px); } }
+    .bottomrow .cool-btn { font-size: 1.2rem; padding: 9px 24px; }
+    .cool-btn:disabled { opacity: .5; }
+    .ok { color: var(--accent-3); }
+    .ko { color: var(--wrong); }
+</style>
+</head>
+<body>
+<h1 id="game-title">La linea dei salti</h1>
+<div id="game-stats">
+    <span>Round: <strong id="progress-value">0</strong></span>
+    <span>Tempo: <strong id="time-value">0s</strong></span>
+    <span>Mosse: <strong id="moves-value">0</strong></span>
+    <span>Aiuti: <strong id="reveals-value">0</strong></span>
+</div>
+<h3 id="instruction-banner">Caricamento...</h3>
+<div class="controls" id="action-controls">
+    <button id="reveal-btn" class="cool-btn" disabled>
+        <i class="fa fa-lightbulb-o"></i> <span class="btn-text">Help!</span>
+    </button>
+</div>
+<div id="game-area"></div>
+<h2 id="progress-title">Progresso</h2>
+<div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+
+<div id="summary-screen">
+    <h2>Hai completato tutto! 🎉</h2>
+    <p>Ecco il riepilogo delle tue prestazioni:</p>
+    <table class="summary-table">
+        <thead><tr><th>Round</th><th>Tempo</th><th>Mosse</th><th>Errori</th><th>Aiuti</th><th>Metric</th></tr></thead>
+        <tbody id="summary-tbody"></tbody>
+    </table>
+    <div class="summary-totals" id="summary-totals"></div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const area = $('game-area'), helpBtn = $('reveal-btn');
+
+    let cfg, rounds = [], results = [];
+    let r = 0, s = 0;                 // round e operazione correnti
+    let stats, timer, op, pos, jumps, locked, mode = 'help';
+
+    const banner = txt => $('instruction-banner').textContent = txt;
+    const answerOf = o => o.op === '+' ? o.a + o.b : o.a - o.b;
+    const xOf = n => 30 + n * (600 / cfg.maxNumber);
+
+    function shuffle(list) {
+        const a = [...list];
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function setButtonState(state) {
+        mode = state;
+        helpBtn.querySelector('.btn-text').textContent =
+            { help: 'Help!', next: 'Prossimo round', done: 'Fatto' }[state];
+        helpBtn.querySelector('i').className =
+            'fa ' + { help: 'fa-lightbulb-o', next: 'fa-play', done: 'fa-check' }[state];
+        helpBtn.disabled = false;
+    }
+
+    function frame({ top = '', main = '', bottom = '' }) {
+        area.innerHTML = `<div class="frame"><div class="toprow">${top}</div>
+            <div class="main">${main}</div><div class="bottomrow">${bottom}</div></div>`;
+    }
+
+    function transitionTo(fn) {
+        area.firstElementChild.classList.add('fade-out');
+        setTimeout(() => {
+            fn();
+            const f = area.firstElementChild;
+            f.classList.add('fade-out');
+            f.offsetWidth;
+            f.classList.remove('fade-out');
+        }, 250);
+    }
+
+    function updateStats() {
+        $('time-value').textContent = stats.seconds + 's';
+        $('moves-value').textContent = stats.moves;
+        $('reveals-value').textContent = stats.helps;
+    }
+
+    function updateBanner() {
+        banner(`Salti: ${jumps}   •   Operazione ${s + 1} / ${rounds[r].length}`);
+    }
+
+    function startRound() {
+        s = 0;
+        stats = { seconds: 0, moves: 0, needed: 0, helps: 0 };
+        $('progress-value').textContent = `${r + 1} / ${rounds.length}`;
+        updateStats();
+        timer = setInterval(() => { stats.seconds++; updateStats(); }, 1000);
+        setButtonState('help');
+        drawOperation();
+    }
+
+    function drawOperation() {
+        op = rounds[r][s];
+        pos = op.a;
+        jumps = 0;
+        locked = false;
+        stats.needed += op.b;
+
+        const step = 600 / cfg.maxNumber;
+        let line = '<rect class="ruler" x="8" y="105" width="644" height="68" rx="8"/>';
+        for (let i = 0; i <= cfg.maxNumber * 10; i++) {
+            const major = i % 10 === 0;
+            const length = major ? 28 : i % 5 === 0 ? 20 : 11;
+            line += `<line class="tick${major ? ' major' : ''}" x1="${xOf(i / 10)}" x2="${xOf(i / 10)}" y1="106" y2="${106 + length}"/>`;
+        }
+        for (let n = 0; n <= cfg.maxNumber; n++) {
+            line += `<text x="${xOf(n)}" y="162">${n}</text>`;
+        }
+        line += `<circle class="target" cx="${xOf(answerOf(op))}" cy="82" r="21"/>`;
+        frame({
+            top: '<p class="equation"></p><p class="hint"></p>',
+            main: `<svg class="line" viewBox="0 0 660 180">${line}
+                   <g class="dot" style="transform:translateX(${xOf(pos)}px)"><circle cx="0" cy="82" r="21"/></g></svg>`,
+            bottom: `<button class="cool-btn" id="btn-left"><i class="fa fa-arrow-left"></i> Salta indietro</button>
+                     <button class="cool-btn" id="btn-right">Salta avanti <i class="fa fa-arrow-right"></i></button>
+                     <button class="cool-btn" id="btn-reset"><i class="fa fa-undo"></i> Ricomincia</button>
+                     <button class="cool-btn" id="btn-check"><i class="fa fa-check"></i> Verifica</button>`
+        });
+        area.querySelector('.equation').textContent = `${op.a} ${op.op === '+' ? '+' : '−'} ${op.b} = ?`;
+        const hint = area.querySelector('.hint');
+        if (cfg.showHint) {
+            hint.textContent = `${op.b} ${op.b === 1 ? 'salto' : 'salti'} ${op.op === '+' ? 'in avanti' : 'indietro'}`;
+        }
+        $('btn-left').addEventListener('click', () => jump(-1));
+        $('btn-right').addEventListener('click', () => jump(1));
+        $('btn-check').addEventListener('click', verify);
+        $('btn-reset').addEventListener('click', resetDot);
+        updateBanner();
+    }
+
+    function jump(dir) {
+        if (locked) return;
+        locked = true;
+        jumps++;
+        stats.moves++;            // ogni pressione conta, anche al bordo della linea
+        pos = Math.min(cfg.maxNumber, Math.max(0, pos + dir));
+        updateStats();
+        updateBanner();
+
+        const dot = area.querySelector('.dot');
+        dot.style.transform = `translateX(${xOf(pos)}px)`;
+        dot.classList.remove('hop');
+        dot.getBoundingClientRect();
+        dot.classList.add('hop');
+
+        setTimeout(() => locked = false, 370);
+    }
+
+    // Riporta il pallino al punto di partenza (le mosse già fatte restano contate)
+    function resetDot() {
+        if (locked) return;
+        pos = op.a;
+        jumps = 0;
+        area.querySelector('.dot').style.transform = `translateX(${xOf(pos)}px)`;
+        updateBanner();
+    }
+
+    function verify() {
+        if (locked) return;
+        if (pos === answerOf(op)) {
+            locked = true;
+            completeOperation();
+            return;
+        }
+        banner('Non ancora: controlla i salti e riprova.');
+        $('btn-check').animate(
+            [0, -10, 10, -8, 8, 0].map(x => ({ transform: `translateX(${x}px)` })), 400);
+    }
+
+    async function completeOperation() {
+        area.querySelector('.equation').textContent =
+            `${op.a} ${op.op === '+' ? '+' : '−'} ${op.b} = ${pos}`;
+        area.querySelectorAll('.bottomrow button').forEach(b => b.disabled = true);
+        const last = s === rounds[r].length - 1;
+        if (last) {
+            clearInterval(timer);
+            helpBtn.disabled = true;
+        }
+
+        try {
+            if (window.Checkmark || typeof Checkmark !== 'undefined') {
+                await Checkmark.show({ element: area.querySelector('.equation'), size: 48, rise: 40, duration: 1200 });
+            } else {
+                await new Promise(res => setTimeout(res, 900));
+            }
+        } catch (err) { console.warn(err); }
+
+        if (!last) {
+            s++;
+            transitionTo(drawOperation);
+            return;
+        }
+
+        results.push({
+            label: `Round ${r + 1}`, seconds: stats.seconds, moves: stats.moves,
+            errors: stats.moves - stats.needed, helps: stats.helps,
+            metric: stats.needed / stats.moves * 100
+        });
+        $('progress-bar-fill').style.width = ((r + 1) / rounds.length * 100) + '%';
+        const finished = r === rounds.length - 1;
+        setButtonState(finished ? 'done' : 'next');
+        banner(finished ? 'Ben fatto! Premi "Fatto".' : 'Round completato!');
+        if (finished && typeof Confetti !== 'undefined') {
+            try { await Confetti.burst({ origin: { x: .5, y: .5 }, angle: 90, spread: 60, count: 90 }); }
+            catch (err) { console.warn(err); }
+        }
+    }
+
+    function addRow(values, errorValue) {
+        const tr = document.createElement('tr');
+        values.forEach((v, i) => {
+            const td = document.createElement('td');
+            td.textContent = v;
+            if (i === 3) td.className = errorValue ? 'ko' : 'ok';
+            tr.appendChild(td);
+        });
+        $('summary-tbody').appendChild(tr);
+    }
+
+    function showSummary() {
+        ['game-title', 'game-stats', 'instruction-banner', 'action-controls', 'game-area', 'progress-title']
+            .forEach(id => $(id).style.display = 'none');
+        document.querySelector('.progress-bar-container').style.display = 'none';
+
+        const sum = key => results.reduce((t, x) => t + x[key], 0);
+        results.forEach(x => addRow(
+            [x.label, x.seconds + 's', x.moves, x.errors, x.helps, x.metric.toFixed(1)], x.errors));
+        addRow(['Totale', sum('seconds') + 's', sum('moves'), sum('errors'), sum('helps'), ''], sum('errors'));
+
+        const score = Math.min(100, Math.max(0, sum('metric') / results.length));
+        $('summary-totals').textContent = `Punteggio: ${score.toFixed(1)} / 100`;
+        $('summary-screen').style.display = 'block';
+    }
+
+    // Help: tieni premuto per vedere dove arrivare
+    function peek(on) {
+        const pad = area.querySelector('.target');
+        if (!pad) return;
+        if (on) {
+            if (mode !== 'help' || helpBtn.disabled || pad.classList.contains('peek')) return;
+            stats.helps++;
+            updateStats();
+        }
+        pad.classList.toggle('peek', on);
+        area.querySelector('.hint').classList.toggle('peek', on);
+    }
+
+    helpBtn.addEventListener('pointerdown', () => op && peek(true));
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+        helpBtn.addEventListener(ev, () => op && peek(false)));
+    helpBtn.addEventListener('click', () => {
+        if (mode === 'next') {
+            r++;
+            setButtonState('help');
+            transitionTo(startRound);
+        } else if (mode === 'done') {
+            showSummary();
+        }
+    });
+
+    async function init() {
+        try {
+            const file = new URLSearchParams(location.search).get('json') || 'number-line-jumper.json';
+            const res = await fetch(file);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            cfg = { maxNumber: data.maxNumber || 10, showHint: data.showHint !== false };
+
+            const valid = data.operations.filter(o =>
+                Number.isInteger(o.a) && Number.isInteger(o.b) && o.b > 0 &&
+                (o.op === '+' || o.op === '-') &&
+                o.a >= 0 && o.a <= cfg.maxNumber &&
+                answerOf(o) >= 0 && answerOf(o) <= cfg.maxNumber);
+            const per = data.perRound || 5;
+            const total = Math.min(data.rounds || 6, Math.floor(valid.length / per));
+            const pool = shuffle(valid);
+            for (let i = 0; i < total; i++) rounds.push(pool.slice(i * per, (i + 1) * per));
+            if (!rounds.length) throw new Error('Operazioni insufficienti');
+
+            if (data.title) $('game-title').textContent = data.title;
+            startRound();
+        } catch (err) {
+            console.error(err);
+            banner('Errore nel caricamento del gioco.');
+        }
+        document.body.classList.add('loaded');
+    }
+
+    init();
+});
+</script>
+</body>
+</html>
