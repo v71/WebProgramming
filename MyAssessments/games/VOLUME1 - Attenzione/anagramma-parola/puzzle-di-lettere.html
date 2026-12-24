@@ -36,13 +36,22 @@
             border: 0;
         }
 
-        /* ---- Round layout: options on top, word with the gap below ---- */
-        .round-layout {
-            width: 100%;
+        /* ---- Round layout: options above the game area, word with the gap inside it ---- */
+        #options-area {
             display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 40px;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        /* The game area is only as large as the word it contains */
+        #puzzle-workspace,
+        #game-area {
+            width: fit-content;
+            max-width: 100%;
+            min-width: 0;
+            min-height: 0;
+            margin-left: auto;
+            margin-right: auto;
         }
 
         .options-row {
@@ -106,7 +115,6 @@
         }
 
         @media (max-width: 700px) {
-            .round-layout { gap: 28px; }
             .option-btn { min-width: 110px; min-height: 70px; font-size: 2rem; }
             .gap-slot { min-width: 100px; }
         }
@@ -190,6 +198,9 @@
 
     <h2 id="hint-style"></h2>
 
+    <!-- OPTION BUTTONS: outside the game area, filled by renderRound() -->
+    <div id="options-area"></div>
+
     <!-- GAME AREA: empty on purpose, filled by renderRound() -->
     <div id="puzzle-workspace" class="section-wrapper">
         <div id="game-area"></div>
@@ -226,6 +237,7 @@
     // --- Elements ---
     const revealBtn = document.getElementById('reveal-btn');
     const gameArea = document.getElementById('game-area');
+    const optionsArea = document.getElementById('options-area');
     const timeValueEl = document.getElementById('time-value');
     const movesValueEl = document.getElementById('moves-value');
     const revealsValueEl = document.getElementById('reveals-value');
@@ -254,7 +266,7 @@
 
     const hiddenOnSummary = [
         puzzleWorkspace, instructionBanner, gameStats, gameTitle,
-        progressTitle, progressContainer, actionControls, hintEl
+        progressTitle, progressContainer, actionControls, hintEl, optionsArea
     ];
 
     let roundValueEl = document.getElementById('round-value');
@@ -310,12 +322,10 @@
         return el;
     }
 
-    // Build the round: option buttons on top, the word with the gap below.
+    // Build the round: option buttons above the game area, the word with the gap inside it.
     function renderRound(round) {
         gameArea.innerHTML = '';
-
-        const layout = document.createElement('div');
-        layout.className = 'round-layout';
+        optionsArea.innerHTML = '';
 
         const optionsRow = document.createElement('div');
         optionsRow.className = 'options-row';
@@ -348,8 +358,8 @@
         wordLineEl.appendChild(gapEl);
         if (round.after) wordLineEl.appendChild(makePart(round.after));
 
-        layout.append(optionsRow, wordLineEl);
-        gameArea.appendChild(layout);
+        optionsArea.appendChild(optionsRow);
+        gameArea.appendChild(wordLineEl);
     }
 
     function playCheckmark(element) {
@@ -716,7 +726,7 @@
 
     function showLoadError() {
         stopElapsedTimer();
-        [puzzleWorkspace, gameStats, actionControls, progressTitle, progressContainer, hintEl]
+        [puzzleWorkspace, gameStats, actionControls, progressTitle, progressContainer, hintEl, optionsArea]
             .forEach(el => { if (el) el.style.display = 'none'; });
         if (instructionBanner) {
             instructionBanner.textContent = window.location.protocol === 'file:'

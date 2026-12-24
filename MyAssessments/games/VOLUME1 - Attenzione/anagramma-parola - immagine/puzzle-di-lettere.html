@@ -25,6 +25,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
+            justify-content: center;    /* keeps rounds without a picture centered */
             box-sizing: border-box;
             min-height: 0;              /* stylesheet.css sets min-height: 100vh */
             padding: 6px 12px;
@@ -42,7 +43,7 @@
         }
         #action-controls { margin: 0.2em 0; min-height: 0; }
 
-        .progress-bar-container { margin-bottom: 60px; }   /* free space below the bar (keeps the game area the same size) */
+        .progress-bar-container { margin-bottom: 60px; }   /* free space below the bar */
 
         .controls .cool-btn { padding-top: 0.25em; padding-bottom: 0.25em; font-size: clamp(1rem, 2.8vh, 1.5rem); }
 
@@ -52,19 +53,19 @@
             #game-title { font-size: 1.1rem; }
         }
 
-        /* The game area takes all the space that is left */
+        /* The game area is only as large as the word it contains */
         .section-wrapper {
-            flex: 1 1 auto;
+            flex: 0 0 auto;
             min-height: 0;
-            margin-top: 6px;           /* gap between the help button / hint and the game area */
-            margin-bottom: 10px;        /* gap between the game area and the "Progresso" label */
-            width: 100%;
-            max-width: 1100px;
+            margin-top: clamp(6px, 1.5vh, 16px);    /* gap below the options */
+            margin-bottom: 10px;                    /* gap above the "Progresso" label */
+            width: fit-content;
+            max-width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
         }
-        #game-area { width: 100%; height: 100%; min-height: 0; }
+        #game-area { width: fit-content; max-width: 100%; min-height: 0; }
 
         /* The summary is its own screen: it may scroll inside itself, never the page */
         #summary-screen { max-height: 100%; overflow-y: auto; }
@@ -83,26 +84,17 @@
             border: 0;
         }
 
-        /* ---- Round layout: options on top, word with the gap below ---- */
-        .round-layout {
-            width: 100%;
-            height: 100%;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: clamp(8px, 2.5vh, 32px);
-        }
-
-        /* Picture of the word: takes the free vertical space, never overflows */
+        /* ---- Picture of the word: takes the free vertical space, never overflows ---- */
         .image-box {
-            flex: 1 1 0;
-            min-height: 0;
             width: 100%;
+            min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
+        }
+        #image-area {
+            flex: 1 1 0;
+            margin: clamp(4px, 1vh, 12px) 0;
         }
         .word-image {
             max-width: 100%;
@@ -255,6 +247,10 @@
 
     <h2 id="hint-style"></h2>
 
+    <!-- PICTURE and OPTION BUTTONS: outside the game area, filled by renderRound() -->
+    <div id="image-area" class="image-box"></div>
+    <div id="options-area"></div>
+
     <!-- GAME AREA: empty on purpose, filled by renderRound() -->
     <div id="puzzle-workspace" class="section-wrapper">
         <div id="game-area"></div>
@@ -291,6 +287,8 @@
     // --- Elements ---
     const revealBtn = document.getElementById('reveal-btn');
     const gameArea = document.getElementById('game-area');
+    const imageArea = document.getElementById('image-area');
+    const optionsArea = document.getElementById('options-area');
     const timeValueEl = document.getElementById('time-value');
     const movesValueEl = document.getElementById('moves-value');
     const revealsValueEl = document.getElementById('reveals-value');
@@ -319,7 +317,8 @@
 
     const hiddenOnSummary = [
         puzzleWorkspace, instructionBanner, gameStats, gameTitle,
-        progressTitle, progressContainer, actionControls, hintEl
+        progressTitle, progressContainer, actionControls, hintEl,
+        imageArea, optionsArea
     ];
 
     let roundValueEl = document.getElementById('round-value');
@@ -375,12 +374,12 @@
         return el;
     }
 
-    // Build the round: option buttons on top, the word with the gap below.
+    // Build the round: picture and option buttons outside the game area, the word inside it.
     function renderRound(round) {
         gameArea.innerHTML = '';
-
-        const layout = document.createElement('div');
-        layout.className = 'round-layout';
+        optionsArea.innerHTML = '';
+        imageArea.innerHTML = '';
+        imageArea.style.display = round.image ? '' : 'none';
 
         const optionsRow = document.createElement('div');
         optionsRow.className = 'options-row';
@@ -413,26 +412,23 @@
         wordLineEl.appendChild(gapEl);
         if (round.after) wordLineEl.appendChild(makePart(round.after));
 
-        // Optional picture of the word (field "image" in the JSON), shown above the letters
+        // Optional picture of the word (field "image" in the JSON)
         if (round.image) {
-            const box = document.createElement('div');
-            box.className = 'image-box';
             const img = document.createElement('img');
             img.className = 'word-image';
             img.src = round.image;
             img.alt = round.alt || 'Immagine della parola';
             img.draggable = false;
-            // If the file is missing, remove the box so the layout stays tidy
+            // If the file is missing, hide the picture area so the layout stays tidy
             img.addEventListener('error', () => {
                 console.warn('Image not found:', round.image);
-                box.remove();
+                if (img.isConnected) imageArea.style.display = 'none';
             });
-            box.appendChild(img);
-            layout.appendChild(box);
+            imageArea.appendChild(img);
         }
 
-        layout.append(optionsRow, wordLineEl);
-        gameArea.appendChild(layout);
+        optionsArea.appendChild(optionsRow);
+        gameArea.appendChild(wordLineEl);
     }
 
     function playCheckmark(element) {
@@ -799,7 +795,7 @@
 
     function showLoadError() {
         stopElapsedTimer();
-        [puzzleWorkspace, gameStats, actionControls, progressTitle, progressContainer, hintEl]
+        [puzzleWorkspace, gameStats, actionControls, progressTitle, progressContainer, hintEl, imageArea, optionsArea]
             .forEach(el => { if (el) el.style.display = 'none'; });
         if (instructionBanner) {
             instructionBanner.textContent = window.location.protocol === 'file:'

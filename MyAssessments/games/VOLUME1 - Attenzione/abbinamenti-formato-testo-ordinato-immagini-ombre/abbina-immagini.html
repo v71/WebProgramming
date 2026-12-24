@@ -107,6 +107,7 @@
         }
 
         /* ---------- GRIGLIE E COLONNE ---------- */
+        /*
         .col-heads,
         .source-grid,
         .drop-grid {
@@ -115,6 +116,15 @@
             gap: 15px;
             width: 100%;
         }
+        */
+        .source-grid,
+        .drop-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            width: 100%;
+        }
+        .source-grid { align-items: start; }
 
         .col-heads {
             margin: 0 !important;
@@ -133,6 +143,7 @@
         }
 
         /* ---------- INTESTAZIONI DI COLONNA ---------- */
+        /*
         .col-head,
         #game-area h2 {
             margin: 0 !important;
@@ -154,7 +165,7 @@
                 -1px  1px 0 #000,
                  1px  1px 0 #000;
         }
-
+        */
         /* Le colonne di sinistra sono mescolate, quindi le loro intestazioni non hanno significato:
            restano invisibili (con un NBSP dentro) solo per mantenere l'allineamento verticale. */
         #left-side-container .col-heads {
@@ -310,6 +321,19 @@
             box-sizing: border-box;
         }
 
+        .group-head {
+            margin: 0 0 12px 0;   /* top, right, bottom, left */
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: 600;
+            line-height: 1.2;
+            color: var(--accent);
+            text-shadow:
+                -1px -1px 0 #000,
+                1px -1px 0 #000,
+                -1px  1px 0 #000,
+                1px  1px 0 #000;
+        }
         /* ---------- STATI D'ERRORE ED EFFETTI ---------- */
         .drop-cell.error {
             animation: gameShake 0.4s ease;
@@ -380,8 +404,7 @@
         </button>
     </div>
 
-    <div id="game-area">
-        <!-- Sinistra (sorgente: 2 colonne di pulsanti con immagine) -->
+    <!--<div id="game-area">
         <div class="split-side" id="left-side-container">
             <div class="col-heads">
                 <h2 class="col-head" id="col-left-1-title">&nbsp;</h2>
@@ -393,7 +416,6 @@
             </div>
         </div>
 
-        <!-- Destra (destinazione: griglia di celle) -->
         <div class="split-side" id="right-side-container">
             <div class="col-heads">
                 <h2 class="col-head" id="col-right-1-title">Colonna 1</h2>
@@ -401,7 +423,36 @@
             </div>
             <div class="drop-grid" id="right-drop-grid"></div>
         </div>
+    </div>-->
+
+    <!--<div id="game-area">
+        <div class="split-side" id="left-side-container">
+            <div class="source-grid" id="left-source-grid">
+                <div class="source-col" id="source-col-1"></div>
+                <div class="source-col" id="source-col-2"></div>
+            </div>
+        </div>
+
+        <div class="split-side" id="right-side-container">
+            <div class="drop-grid" id="right-drop-grid"></div>
+        </div>
+    </div>-->
+
+    <div id="game-area">
+        <div class="split-side" id="left-side-container">
+            <h2 class="group-head">Descrizioni</h2>
+            <div class="source-grid" id="left-source-grid">
+                <div class="source-col" id="source-col-1"></div>
+                <div class="source-col" id="source-col-2"></div>
+            </div>
+        </div>
+
+        <div class="split-side" id="right-side-container">
+            <h2 class="group-head">Immagini</h2>
+            <div class="drop-grid" id="right-drop-grid"></div>
+        </div>
     </div>
+
 
     <!-- PROGRESS -->
     <h1 id="progress-title">Progresso</h1>
@@ -488,11 +539,13 @@
         const progressBarTitle = document.getElementById('progress-title');
         const summaryScreen = document.getElementById('summary-screen');
 
+        /*
         const colLeft1Title = document.getElementById('col-left-1-title');
         const colLeft2Title = document.getElementById('col-left-2-title');
         const colRight1Title = document.getElementById('col-right-1-title');
         const colRight2Title = document.getElementById('col-right-2-title');
         const colHeadsContainers = document.querySelectorAll('.col-heads');
+        */
 
         const sourceCol1 = document.getElementById('source-col-1');
         const sourceCol2 = document.getElementById('source-col-2');
@@ -819,6 +872,7 @@
                 instructionBanner.style.display = instructionText ? '' : 'none';
             }
 
+            /*
             // Intestazioni: mostrate solo se il round ne ha almeno due.
             // Quelle di sinistra restano invisibili (NBSP) perché la colonna di sinistra è mescolata.
             const rightHeaders = Array.isArray(category.headers) ? category.headers : [];
@@ -832,7 +886,7 @@
                 colLeft1Title.textContent = NBSP;
                 colLeft2Title.textContent = NBSP;
             }
-
+            */
             sourceCol1.innerHTML = '';
             sourceCol2.innerHTML = '';
             rightDropGrid.innerHTML = '';

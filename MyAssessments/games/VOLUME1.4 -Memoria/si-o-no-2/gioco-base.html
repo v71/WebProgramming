@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coppia o nessuna coppia</title>
+<script src="../../js/checkmark.js"></script>
+<script src="../../js/celebrazion.js"></script>
+<script src="../../js/sound.js"></script>
+<link href="../stylesheet.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<style>
+    /* Solo gli stili propri di questo gioco: il resto viene da stylesheet.css */
+    #game { display: flex; flex-direction: column; align-items: center; width: 100%; }
+    #game-area { flex-direction: column; gap: 18px; max-width: 432px; min-height: 0; margin-bottom: 16px; }
+    #cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; max-width: 380px; }
+    .flip { aspect-ratio: 1; min-width: 0; perspective: 800px; }
+    .flip-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .6s ease; }
+    .flip.open .flip-inner { transform: rotateY(180deg); }
+    .face {
+        position: absolute; inset: 0; overflow: hidden;
+        display: flex; align-items: center; justify-content: center;
+        border: 2px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md);
+        backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    }
+    .back { background: var(--default-btn); }
+    .back img { width: 100%; height: 100%; object-fit: cover; }
+    .front { background: #fff; transform: rotateY(180deg); padding: 8px; }
+    .front img { width: 100%; height: 100%; object-fit: contain; }
+
+    #answers { display: flex; gap: 12px; }
+    #answers .grid-button { width: 90px; font-size: 2.2rem; }
+    #answers .fa-times { color: var(--wrong); }
+    #answers .fa-check { color: var(--accent-3); }
+    #answers .selected .fa { color: var(--grid-btn-selected-color); }
+    /* Il pulsante sbagliato resta rosso anche se disabilitato */
+    #answers .grid-button.error:disabled {
+        opacity: 1 !important;
+        background: var(--grid-btn-wrong) !important;
+        border-color: var(--grid-btn-wrong-border-color) !important;
+    }
+    #feedback { font-weight: 700; }
+    #feedback:empty { display: none; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { .flip-inner { transition: none; } }
+
+    .cool-btn { font-size: 1.5rem; font-weight: 400; }
+    #reveal-btn { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #reveal-btn .fa {
+        font-size: 25px; line-height: 1; color: #fff; -webkit-text-stroke: 0;
+        text-shadow: -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000, -1px 0 0 #000,
+                     1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000;
+    }
+    #reveal-btn .fa, #reveal-btn:hover .fa { transform: none; transition: none; }
+</style>
+</head>
+<body>
+<div id="game">
+    <h1 id="game-title">Coppia o nessuna coppia</h1>
+    <div id="game-stats">
+        <span>Turno: <strong id="round-value">-</strong></span>
+        <span>Tempo: <strong id="time-value">0s</strong></span>
+        <span>Aiuti: <strong id="reveals-value">0</strong></span>
+        <span>Corrette: <strong id="score-value">0</strong></span>
+    </div>
+    <h3 id="instruction-banner" class="stats-style">Caricamento...</h3>
+    <div class="controls" id="action-controls">
+        <button type="button" id="reveal-btn" class="cool-btn">
+            <i id="btn-icon" class="fa fa-lightbulb-o"></i>
+            <span class="btn-text">Clicca qui per avere un aiuto!</span>
+        </button>
+    </div>
+    <div id="game-area">
+        <div id="cards">
+            <div class="flip"><div class="flip-inner"><div class="face back"><img alt="" hidden></div><div class="face front"><img alt="Prima immagine"></div></div></div>
+            <div class="flip"><div class="flip-inner"><div class="face back"><img alt="" hidden></div><div class="face front"><img alt="Seconda immagine"></div></div></div>
+        </div>
+        <div id="answers">
+            <button type="button" class="grid-button" aria-label="No, sono diverse" disabled><i class="fa fa-times"></i></button>
+            <button type="button" class="grid-button" aria-label="Sì, sono uguali" disabled><i class="fa fa-check"></i></button>
+        </div>
+        <div id="feedback" aria-live="polite"></div>
+    </div>
+    <h1 id="progress-title">Progresso</h1>
+    <div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+</div>
+
+<div id="summary-screen">
+    <h2>Hai completato tutto! 🎉</h2>
+    <table class="summary-table">
+        <thead><tr><th>Turno</th><th>Risposta</th><th>Tempo</th><th>Aiuti</th><th>Punti</th></tr></thead>
+        <tbody id="summary-tbody"></tbody>
+    </table>
+    <div class="summary-totals" id="summary-totals"></div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const REVEAL_DELAY = 3000; // millisecondi prima di girare le carte
+    if (typeof window.safePlay !== 'function') window.safePlay = () => {};
+    const $ = id => document.getElementById(id);
+    const flips = [...document.querySelectorAll('.flip')];
+    const [noBtn, yesBtn] = $('answers').children;
+    const revealBtn = $('reveal-btn');
+    const HELP_PENALTY = 20;   // punti persi per ogni aiuto
+    const HELP_LOCK_MS = 500;  // evita che un doppio tap su "Prossimo round" usi un aiuto
+    let revealCount = 0, isHoldingHelp = false, buttonMode = 'help';
+    let pressStartedInHelpMode = false, helpLockedUntil = 0;
+    let rounds = [], results = [], index = 0, seconds = 0, timer = null;
+
+    const setProgress = done => $('progress-bar-fill').style.width = (done / rounds.length * 100) + '%';
+    const loadImage = (img, src) => new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = () => reject(new Error('Immagine non trovata: ' + src));
+        img.src = src;
+    });
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    // Conto alla rovescia sul pulsante, poi torna a essere il tasto Aiuto
+    async function countdown(ms) {
+        revealBtn.disabled = true;
+        $('btn-icon').className = 'fa fa-clock-o';
+        for (let left = Math.ceil(ms / 1000); left > 0; left--) {
+            revealBtn.querySelector('.btn-text').textContent = `Le carte si girano tra ${left}s`;
+            await wait(1000);
+        }
+        setButtonState('help');
+    }
+
+    // help = in gioco, next = turno completato, done = ultimo turno completato
+    function setButtonState(mode) {
+        buttonMode = mode;
+        const [icon, text] = {
+            help: ['fa-lightbulb-o', 'Clicca qui per avere un aiuto!'],
+            next: ['fa-arrow-right', 'Prossimo round'],
+            done: ['fa-check', 'Fatto']
+        }[mode];
+        $('btn-icon').className = 'fa ' + icon;
+        revealBtn.querySelector('.btn-text').textContent = text;
+    }
+
+    // Finché il pulsante è premuto evidenzia la risposta giusta
+    function startHelpReveal() {
+        // I pulsanti di risposta disabilitati = carte non ancora girate o turno concluso
+        if (isHoldingHelp || noBtn.disabled || buttonMode !== 'help') return;
+        if (Date.now() < helpLockedUntil) return;
+        safePlay('help');
+        $('reveals-value').textContent = ++revealCount;
+        const same = rounds[index].same;
+        (same ? yesBtn : noBtn).classList.add('selected');
+        isHoldingHelp = true;
+    }
+
+    function stopHelpReveal() {
+        if (!isHoldingHelp) return;
+        yesBtn.classList.remove('selected');
+        noBtn.classList.remove('selected');
+        $('feedback').textContent = '';
+        isHoldingHelp = false;
+    }
+
+    // Se la pressione parte come "aiuto", il click finale non deve far avanzare il turno
+    function markPressStart() {
+        pressStartedInHelpMode = buttonMode === 'help';
+    }
+
+    async function loadRound() {
+        const round = rounds[index];
+        noBtn.disabled = yesBtn.disabled = true;
+        noBtn.className = yesBtn.className = 'grid-button';
+        stopHelpReveal();
+        revealCount = 0;
+        $('reveals-value').textContent = 0;
+        helpLockedUntil = Date.now() + HELP_LOCK_MS;
+        setButtonState('help');
+        revealBtn.disabled = true;
+        $('feedback').textContent = '';
+        $('round-value').textContent = `${index + 1} / ${rounds.length}`;
+        $('time-value').textContent = '0s';
+        setProgress(index);
+
+        // Chiude le carte e aspetta la fine della rotazione prima di cambiare immagini
+        const wasOpen = flips[0].classList.contains('open');
+        flips.forEach(f => f.classList.remove('open'));
+        if (wasOpen) await wait(600);
+
+        const counting = countdown(REVEAL_DELAY);
+        try {
+            await Promise.all([counting, ...flips.map((f, i) => loadImage(f.querySelector('.front img'), round.images[i]))]);
+        } catch (err) {
+            console.error(err);
+            await counting;
+            $('feedback').textContent = err.message;
+            return;
+        }
+
+        flips.forEach(f => f.classList.add('open'));
+        await wait(600);
+        noBtn.disabled = yesBtn.disabled = false;
+        revealBtn.disabled = false;
+        seconds = 0;
+        timer = setInterval(() => $('time-value').textContent = ++seconds + 's', 1000);
+    }
+
+    function answer(saidYes) {
+        if (noBtn.disabled) return;
+        stopHelpReveal();
+        clearInterval(timer);
+        noBtn.disabled = yesBtn.disabled = true;
+        const button = saidYes ? yesBtn : noBtn;
+        const ok = saidYes === rounds[index].same;
+        const score = ok ? Math.max(0, 100 - Math.floor(seconds / 2) - revealCount * HELP_PENALTY) : 0;
+        results.push({ ok, seconds, reveals: revealCount, score });
+
+        button.classList.add(ok ? 'selected' : 'error');
+        $('score-value').textContent = results.filter(r => r.ok).length;
+        safePlay(ok ? 'correct' : 'error');
+        if (ok && typeof Checkmark !== 'undefined') Checkmark.show({ element: button, size: 48, rise: 70, duration: 1600 });
+
+        setProgress(index + 1);
+        const last = index === rounds.length - 1;
+        setButtonState(last ? 'done' : 'next');
+        if (last && typeof Confetti !== 'undefined') {
+            safePlay('wow');
+            Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 90 });
+        }
+    }
+
+    function showSummary() {
+        $('game').hidden = true;
+        $('summary-tbody').replaceChildren(...results.map((r, i) => {
+            const row = document.createElement('tr');
+            [i + 1, r.ok ? 'Corretta' : 'Sbagliata', r.seconds + 's', r.reveals, r.score].forEach(v => row.insertCell().textContent = v);
+            return row;
+        }));
+        const sum = k => results.reduce((t, r) => t + r[k], 0);
+        $('summary-totals').textContent = `Corrette: ${results.filter(r => r.ok).length} / ${results.length} | Tempo: ${sum('seconds')}s | Aiuti: ${sum('reveals')} | Punti: ${sum('score')}`;
+        $('summary-screen').style.display = 'block';
+    }
+
+    noBtn.addEventListener('click', () => answer(false));
+    yesBtn.addEventListener('click', () => answer(true));
+    revealBtn.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        markPressStart();
+        startHelpReveal();
+    });
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(t => revealBtn.addEventListener(t, stopHelpReveal));
+    revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+    revealBtn.addEventListener('keydown', e => {
+        if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+            markPressStart();
+            startHelpReveal();
+        }
+    });
+    revealBtn.addEventListener('keyup', e => {
+        if (e.key === ' ' || e.key === 'Enter') stopHelpReveal();
+    });
+    revealBtn.addEventListener('click', () => {
+        if (pressStartedInHelpMode) {
+            pressStartedInHelpMode = false;
+            return;
+        }
+        if (buttonMode === 'next') {
+            index++;
+            loadRound();
+        } else if (buttonMode === 'done') {
+            showSummary();
+        }
+    });
+
+    async function init() {
+        const param = new URLSearchParams(location.search).get('json');
+        const safe = param && /^[\w\-./]+\.json$/i.test(param) && !param.includes('..') && !param.includes('//') && !param.startsWith('/');
+        const response = await fetch(safe ? param : 'set-1.json');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        rounds = (data.rounds || [])
+            .filter(r => Array.isArray(r.images) && r.images.length === 2)
+            .map(r => ({ images: r.images, same: typeof r.same === 'boolean' ? r.same : r.images[0] === r.images[1] }))
+            .sort(() => Math.random() - 0.5);
+        if (!rounds.length) throw new Error('Nessun turno valido nel file');
+        // Bitmap del retro: "back" nel JSON, altrimenti img/retro.png
+        document.querySelectorAll('.back img').forEach(img => {
+            img.onload = () => img.hidden = false;
+            img.onerror = () => console.warn('Retro della carta non trovato: ' + img.src);
+            img.src = data.back || 'img/retro.png';
+        });
+        if (data.title) document.title = $('game-title').textContent = data.title;
+        $('instruction-banner').textContent = data.label || 'Le due immagini sono uguali?';
+        loadRound();
+    }
+
+    init().catch(err => {
+        console.error(err);
+        $('instruction-banner').textContent = 'Impossibile caricare il gioco.';
+        $('game-area').hidden = true;
+        $('action-controls').hidden = true;
+    }).finally(() => document.body.classList.add('loaded'));
+});
+</script>
+</body>
+</html>
