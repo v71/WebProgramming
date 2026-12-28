@@ -235,6 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Campioni audio: <audioPath><parola>.mp3
     function playSample(word) {
+       
         player?.pause();
         player = new Audio(`${data.audioPath}${encodeURIComponent(word.toLowerCase())}.mp3`);
         player.play().catch(err => console.warn('Audio:', word, err.message));
@@ -499,7 +500,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch(file);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             data = await res.json();
-            data.audioPath ||= '../../audio/rime/';
+            data.audioPath ||= '../../sounds/rocket/';
             data.imagePath ||= '../../images/sfondi/';
             backgrounds = shuffle(data.backgrounds || []);
 
