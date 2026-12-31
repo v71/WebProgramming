@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sequenza Corretta</title>
+<script src="../../js/checkmark.js"></script>
+<script src="../../js/celebrazion.js"></script>
+<script src="../../js/sound.js"></script>
+<link href="../stylesheet.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<style>
+    #game-area { width: fit-content; max-width: 100%; min-height: 0; padding: 18px; margin-bottom: 16px; }
+    #slots, #tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+    #tray { max-width: 100%; margin-bottom: 20px; padding: 18px; border: 2px solid var(--border); border-radius: 20px; background: rgba(0,0,0,0.18); }
+    .slot, .card { --w: min(var(--card-w, 150px), 44vw); position: relative; width: var(--w); height: calc(var(--w) + 18px); }
+    .slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 2px solid var(--border); border-radius: 14px; background: rgba(0,0,0,0.22); }
+    .slot.next { border: 3px solid var(--grid-btn-hovered-border-color); }
+    .slot.filled { border-color: var(--grid-btn-selected-border-color); background: var(--grid-btn-selected); }
+    .card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0; touch-action: manipulation; }
+    .slot img, .card img { position: absolute; top: 6px; left: 6px; width: calc(100% - 12px); aspect-ratio: 1; object-fit: contain; background: #ffffff; pointer-events: none; }
+    .slot span, .card span { position: absolute; left: 0; bottom: 2px; font-family: Arial, sans-serif; font-size: 1rem; font-weight: 100; line-height: 20px; white-space: nowrap; }
+    .grid-button.no-hover:hover { border-color: var(--border); background: var(--default-btn); color: var(--text); transform: none; box-shadow: none; }
+    .grid-button.error.no-hover { border-color: var(--grid-btn-wrong-border-color); background: var(--grid-btn-wrong); color: var(--grid-btn-wrong-text); }
+    /* White cells that blend with the bitmaps */
+    .slot.filled,
+    .grid-button.card,
+    .grid-button.card.no-hover:hover { background: #674681; }
+    .grid-button.card:hover:not(.no-hover) { background: var(--grid-btn-hovered); border-color: var(--grid-btn-hovered-border-color); }
+    .grid-button.card.error,
+    .grid-button.card.error:hover { background: var(--wrong); border-color: var(--grid-btn-wrong-border-color); box-shadow: 0 0 0 3px var(--grid-btn-wrong-border-color); }
+    .slot.correct { background: var(--grid-btn-selected); border-color: var(--grid-btn-selected-border-color); }
+    .slot span, .card span {
+        width: 100%;
+        text-align: center;
+        color: #ffffff;
+        text-shadow:
+            -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
+            -1px  0   0 #000,                1px  0   0 #000,
+            -1px  1px 0 #000, 0  1px 0 #000, 1px  1px 0 #000;
+    }
+    .slot img, .card img { border: 2px solid #000; border-radius: 12px; }
+    /* Help button: same size and icon as the template */
+    .cool-btn {
+        font-size: 1.5rem;
+        font-weight: 400;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: manipulation;
+    }
+    #reveal-btn .fa {
+        font-size: 25px;
+        line-height: 1;
+        color: #ffffff;
+        --w: 1px;
+        text-shadow:
+            calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
+            0 calc(var(--w) * -1) 0 #000,
+            var(--w) calc(var(--w) * -1) 0 #000,
+            calc(var(--w) * -1) 0 0 #000,
+            var(--w) 0 0 #000,
+            calc(var(--w) * -1) var(--w) 0 #000,
+            0 var(--w) 0 #000,
+            var(--w) var(--w) 0 #000 !important;
+        -webkit-text-stroke: 0 !important;
+        filter: none !important;
+    }
+    /* The icon stays still on hover, focus and press */
+    #reveal-btn .fa,
+    #reveal-btn:hover .fa,
+    #reveal-btn:focus .fa,
+    #reveal-btn:active .fa,
+    #reveal-btn:hover #btn-icon,
+    #reveal-btn:hover i {
+        transform: none !important;
+        animation: none !important;
+        transition: none !important;
+    }
+</style>
+</head>
+<body>
+<h1 id="game-title">Sequenza Corretta</h1>
+<div id="game-stats">
+    <span>Tempo: <strong id="time-value">0s</strong></span>
+    <span>Round: <strong id="round-value">1 / 1</strong></span>
+    <span>Mosse: <strong id="moves-value">0</strong></span>
+    <span>Aiuti: <strong id="reveals-value">0</strong></span>
+</div>
+<h3 id="instruction-banner">Caricamento...</h3>
+<div class="controls" id="action-controls">
+    <button id="reveal-btn" class="cool-btn">
+        <i id="btn-icon" class="fa fa-lightbulb-o" aria-hidden="true"></i>
+        <span class="btn-text"></span>
+    </button>
+</div>
+<div id="game-area"><div id="slots" aria-live="polite"></div></div>
+<div id="tray"></div>
+<h1 id="progress-title">Progresso</h1>
+<div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+<div id="summary-screen">
+    <h2>Hai completato tutto! 🎉</h2>
+    <p>Ecco il riepilogo delle tue prestazioni:</p>
+    <table class="summary-table">
+        <thead><tr><th>Round</th><th>Tempo</th><th>Mosse</th><th>Aiuti</th><th>Punti</th></tr></thead>
+        <tbody id="summary-tbody"></tbody>
+    </table>
+    <div class="summary-totals" id="summary-totals"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const revealBtn = $('reveal-btn'), slotsEl = $('slots'), tray = $('tray');
+const MAX_TIME_PENALTY = 30;
+
+let rounds = [], results = [], defaultLabel = 'Tocca le immagini nell’ordine corretto.';
+let index = 0, placed = 0, moves = 0, helps = 0, seconds = 0, done = false;
+let mode = 'help', timer = null, held = false;
+
+const play = name => { if (typeof safePlay === 'function') safePlay(name); };
+
+function shuffle(array) {
+    const a = [...array];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+function fill(el, item) {
+    const img = document.createElement('img');
+    img.src = item.image;
+    img.alt = '';
+    img.draggable = false;
+    const text = document.createElement('span');
+    text.textContent = item.text;
+    el.replaceChildren(img, text);
+}
+
+// Same width for every card: wide enough for the longest label on one line
+function setCardWidth() {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '16px Arial';
+    const longest = Math.max(...rounds.flatMap(r => r.items.map(i => ctx.measureText(i.text).width)));
+    document.documentElement.style.setProperty('--card-w', Math.max(150, Math.ceil(longest) + 24) + 'px');
+}
+
+function updateStats() {
+    $('time-value').textContent = seconds + 's';
+    $('round-value').textContent = `${index + 1} / ${rounds.length}`;
+    $('moves-value').textContent = moves;
+    $('reveals-value').textContent = helps;
+}
+
+function setMode(m) {
+    mode = m;
+    const [icon, text] = {
+        help: ['fa-lightbulb-o', 'Tieni premuto per avere un aiuto!'],
+        next: ['fa-arrow-right', 'Prossimo round'],
+        done: ['fa-check', 'Fatto']
+    }[m];
+    $('btn-icon').className = 'fa ' + icon;
+    revealBtn.querySelector('.btn-text').textContent = text;
+}
+
+function loadRound(i) {
+    index = i;
+    const round = rounds[i];
+    placed = moves = helps = seconds = 0;
+    done = false;
+    cancelHelp();
+    $('instruction-banner').textContent = round.label || defaultLabel;
+
+    slotsEl.replaceChildren(...round.items.map((_, n) => {
+        const slot = document.createElement('div');
+        slot.className = 'slot' + (n === 0 ? ' next' : '');
+        return slot;
+    }));
+
+    let order = shuffle(round.items.map((_, n) => n));
+    // never deal the cards already in the right order
+    if (order.every((v, n) => v === n)) order.push(order.shift());
+    tray.replaceChildren(...order.map(n => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'grid-button card';
+        card.dataset.pos = n;
+        fill(card, round.items[n]);
+        card.addEventListener('click', e => pick(card, e));
+        return card;
+    }));
+
+    setMode('help');
+    updateStats();
+    $('progress-bar-fill').style.width = (i / rounds.length) * 100 + '%';
+    clearInterval(timer);
+    timer = setInterval(() => { seconds++; updateStats(); }, 1000);
+}
+
+function playCheckmark(element) {
+    if (typeof Checkmark === 'undefined') return;
+    try {
+        Promise.resolve(Checkmark.show({ element, size: 48, rise: 70, duration: 1600 }))
+            .catch(err => console.warn('Checkmark animation failed:', err));
+    } catch (err) {
+        console.warn('Checkmark animation failed:', err);
+    }
+}
+
+function pick(card, event) {
+    if (done || card.style.visibility === 'hidden') return;
+    moves++;
+    const item = rounds[index].items[placed];
+    const chosen = rounds[index].items[card.dataset.pos];
+
+    // identical cards are interchangeable
+    if (chosen.text === item.text && chosen.image === item.image) {
+        const slot = slotsEl.children[placed];
+        fill(slot, chosen);
+        slot.className = 'slot filled correct';
+        card.style.visibility = 'hidden';
+        placed++;
+        if (placed < rounds[index].items.length) play('correct');
+        playCheckmark(slot);
+        if (placed === rounds[index].items.length) {
+            completeRound();
+        } else {
+            slotsEl.children[placed].classList.add('next');
+            // keyboard users: keep focus on the cards
+            if (event.detail === 0) [...tray.children].find(c => c.style.visibility !== 'hidden').focus();
+        }
+    } else {
+        play('error');
+        clearTimeout(card.errorTimer);
+        card.classList.remove('error');
+        void card.offsetWidth; // restart the shake
+        card.classList.add('error', 'no-hover');
+        card.errorTimer = setTimeout(() => card.classList.remove('error'), 700);
+        card.onpointerleave = () => card.classList.remove('no-hover');
+    }
+    updateStats();
+}
+
+function completeRound() {
+    done = true;
+    clearInterval(timer);
+    cancelHelp();
+    const wrong = moves - placed;
+    const penalty = Math.min(MAX_TIME_PENALTY, Math.floor(seconds / 2));
+    results.push({
+        name: rounds[index].name || `Round ${index + 1}`,
+        seconds, moves, helps,
+        score: Math.max(0, 100 - wrong * 5 - helps * 10 - penalty)
+    });
+    play('next_round');
+    $('progress-bar-fill').style.width = ((index + 1) / rounds.length) * 100 + '%';
+    const last = index === rounds.length - 1;
+    setMode(last ? 'done' : 'next');
+    revealBtn.focus({ preventScroll: true });
+    if (last) setTimeout(celebrate, 600);
+}
+
+async function celebrate() {
+    if (typeof Confetti === 'undefined') return;
+    play('wow');
+    for (const [x, angle] of [[0.15, 60], [0.85, 120], [0.5, 90]]) {
+        await Confetti.burst({ origin: { x, y: 0.5 }, angle, spread: 60, count: 90 });
+    }
+}
+
+// ---- Help: the correct sequence is visible only while the button is held ----
+function hideHelp() {
+    [...slotsEl.children].forEach((slot, n) => {
+        if (n < placed) return;   // keep the cards already placed
+        slot.replaceChildren();
+        slot.className = 'slot' + (n === placed ? ' next' : '');
+    });
+}
+
+function cancelHelp() {
+    held = false;
+    hideHelp();
+}
+
+function startHold() {
+    if (mode !== 'help' || done || held || !rounds.length) return;
+    held = true;
+    play('help');
+    if (!helps) { helps = 1; updateStats(); }
+    rounds[index].items.forEach((item, n) => {
+        if (n < placed) return;   // placed cards stay as they are
+        const slot = slotsEl.children[n];
+        fill(slot, item);
+        slot.className = 'slot filled correct';
+    });
+}
+
+function endHold() {
+    if (held) cancelHelp();
+}
+
+revealBtn.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    try { revealBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    startHold();
+});
+['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(t => revealBtn.addEventListener(t, endHold));
+revealBtn.addEventListener('keydown', e => {
+    if ((e.key === ' ' || e.key === 'Enter') && mode === 'help') {
+        e.preventDefault();
+        if (!e.repeat) startHold();
+    }
+});
+revealBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') endHold(); });
+revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+revealBtn.addEventListener('click', () => {
+    if (mode === 'next') loadRound(index + 1);
+    else if (mode === 'done') showSummary();
+});
+
+// ---- Summary ----
+function showSummary() {
+    ['game-title', 'game-stats', 'instruction-banner', 'action-controls', 'game-area', 'tray', 'progress-title']
+        .forEach(id => { $(id).style.display = 'none'; });
+    document.querySelector('.progress-bar-container').style.display = 'none';
+
+    $('summary-tbody').replaceChildren(...results.map(r => {
+        const row = document.createElement('tr');
+        [r.name, r.seconds + 's', r.moves, r.helps, r.score].forEach(value => {
+            row.insertCell().textContent = value;
+        });
+        return row;
+    }));
+
+    const sum = key => results.reduce((t, r) => t + r[key], 0);
+    $('summary-totals').innerHTML = `
+        <div>Tempo: <strong>${sum('seconds')}s</strong></div>
+        <div>Mosse: <strong>${sum('moves')}</strong></div>
+        <div>Aiuti: <strong>${sum('helps')}</strong></div>
+        <div>Punti: <strong>${sum('score')}</strong></div>`;
+    $('summary-screen').style.display = 'block';
+}
+
+// ---- Loading ----
+async function init() {
+    try {
+        const param = new URLSearchParams(location.search).get('json');
+        const safe = param && /^[\w\-./]+\.json$/i.test(param) && !param.includes('..') && !param.includes('//') && !param.startsWith('/');
+        const response = await fetch(safe ? param : 'set-1.json');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+
+        rounds = (data.rounds || []).filter(r =>
+            r && Array.isArray(r.items) && r.items.length > 1 && r.items.every(i => i && i.image && i.text));
+        if (!rounds.length) throw new Error('Nessun round valido nel file');
+
+        if (data.title) $('game-title').textContent = document.title = data.title;
+        if (data.label) defaultLabel = data.label;
+        setCardWidth();
+        loadRound(0);
+    } catch (err) {
+        console.error('Could not load rounds:', err);
+        $('instruction-banner').textContent = 'Impossibile caricare i round.';
+        ['game-stats', 'action-controls', 'game-area', 'tray', 'progress-title']
+            .forEach(id => { $(id).style.display = 'none'; });
+    }
+    document.body.classList.add('loaded');
+}
+
+init();
+</script>
+</body>
+</html>

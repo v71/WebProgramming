@@ -20,25 +20,13 @@
            PULSANTE AIUTO / AZIONE
            ========================================= */
         .cool-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            padding: 12px 28px;
             font-size: 1.5rem;
             font-weight: 400;
-            color: var(--text);
-            background-color: #4f46e5;
-            border: 2px solid var(--border);
-            border-radius: 99px;
-            cursor: pointer;
-            box-shadow: var(--shadow-lg);
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(0);
-            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-            text-decoration: none;
         }
+
+    </style>
+      
+    <style>
 
         /* Il tasto si tiene premuto: evita menu contestuale, selezione e zoom al tocco lungo */
         #reveal-btn {
@@ -82,8 +70,9 @@
     </style>
 
     <style>
+
         /* =========================================
-           CONTENITORE PRINCIPALE E LAYOUT
+            CONTENITORE PRINCIPALE E LAYOUT
            ========================================= */
         #game-area {
             width: 100%;
@@ -106,16 +95,6 @@
             gap: 6px;
         }
 
-        /*
-        .col-heads,
-        .source-grid,
-        .drop-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 15px;
-            width: 100%;
-        }
-        */
         .source-grid,
         .drop-grid {
             display: grid;
@@ -125,9 +104,6 @@
         }
         .source-grid { align-items: start; }
 
-/*        .col-heads { margin: 0; padding: 0; }*/
-    /*    .source-grid { align-items: start; }*/
-
         .source-col {
             display: flex;
             flex-direction: column;
@@ -135,32 +111,12 @@
             min-width: 0;
         }
 
-        
-        /* ---------- INTESTAZIONI DI COLONNA ---------- */
-        /*
-        .col-head {
-            margin: 0;
-            padding: 0 8px;
-            height: auto;
-            min-height: 0;
-            line-height: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: var(--accent);
-            box-sizing: border-box;
-            text-shadow:
-                -1px -1px 0 #000,
-                 1px -1px 0 #000,
-                -1px  1px 0 #000,
-                 1px  1px 0 #000;
-        }
-        */
+    </style>
+
+    <style>
+
         /* ---------- BOTTONI DI SINISTRA (SORGENTE) ---------- */
-        .list-btn {
+        .source-btn {
             font-family: inherit;
             font-size: 1.25rem;
             font-weight: 500;
@@ -175,9 +131,15 @@
             display: flex;
             align-items: center;
             justify-content: center;
+
+            overflow: hidden;
+            overflow-wrap: anywhere; 
+            line-height: 1.15;
+            flex-shrink: 0;
+
             width: 100%;
             box-sizing: border-box;
-            transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, opacity 0.3s ease;
+            transition: background 0.3s ease, border-color 0.3s ease, transform 0.3s ease,color 0.2s ease, opacity 0.4s ease;
             text-shadow:
                 -1px -1px 0 #000,
                  1px -1px 0 #000,
@@ -185,30 +147,9 @@
                  1px  1px 0 #000;
         }
 
-        /* Hover solo su dispositivi con puntatore reale (evita l'hover "appiccicoso" su touch) */
-        @media (hover: hover) {
-            .list-btn:hover:not(:disabled):not(.placed) {
-                border-color: var(--grid-btn-hovered-border-color);
-                background: var(--grid-btn-hovered);
-                color: var(--grid-btn-hovered-text);
-                transform: translateY(-2px);
-            }
-            .drop-cell:hover:not(.filled):not(.empty-slot):not(.help-preview) {
-                border-color: var(--grid-btn-hovered-border-color);
-            }
-        }
+    </style>
 
-        .list-btn.is-selected {
-            border-color: #ffffff;
-            background: var(--grid-btn-hovered);
-            color: var(--grid-btn-hovered-text);
-        }
-
-        .list-btn.placed {
-            opacity: 0.35;
-            cursor: default;
-            transform: none;
-        }
+    <style>
 
         /* ---------- CELLE DI DESTRA (DESTINAZIONE 120x120) ---------- */
         .drop-cell {
@@ -268,6 +209,16 @@
                  1px  1px 0 #000 !important;
         }
 
+        @media (hover: hover) {
+            .drop-cell:hover:not(.filled):not(.empty-slot):not(.help-preview) {
+                border-color: var(--grid-btn-hovered-border-color);
+            }
+        }
+
+    </style>
+
+    <style>
+
         .cell-content-wrapper {
             display: flex;
             align-items: center;
@@ -317,19 +268,10 @@
 
         /* ---------- STATI D'ERRORE ED EFFETTI ---------- */
         .drop-cell.error {
-            animation: gameShake 0.4s ease;
+            animation: buttonErrorShake 0.4s ease;
             border-color: var(--grid-btn-wrong-border-color);
             background-color: var(--grid-btn-wrong);
             color: var(--grid-btn-wrong-text);
-        }
-
-        @keyframes gameShake {
-            0%   { transform: translateX(0); }
-            20%  { transform: translateX(-8px); }
-            40%  { transform: translateX(8px); }
-            60%  { transform: translateX(-6px); }
-            80%  { transform: translateX(6px); }
-            100% { transform: translateX(0); }
         }
 
         button:disabled {
@@ -341,7 +283,7 @@
                 flex-direction: column;
                 align-items: stretch;
             }
-            .list-btn, .drop-cell {
+            .source-btn, .drop-cell {
                 font-size: 1rem;
             }
         }
@@ -650,7 +592,7 @@
             stopElapsedTimer();
 
             // Solo i pulsanti reali hanno "disabled"; le celle di destra sono bloccate da isGameCompleted
-            document.querySelectorAll('.list-btn').forEach(btn => { btn.disabled = true; });
+            document.querySelectorAll('.source-btn').forEach(btn => { btn.disabled = true; });
             document.querySelectorAll('.drop-cell').forEach(cell => cell.setAttribute('aria-disabled', 'true'));
 
             const isLastRound = roundIndex >= categories.length - 1;
@@ -695,7 +637,7 @@
         }
 
         function deselectAllItems() {
-            document.querySelectorAll('.list-btn').forEach(btn => {
+            document.querySelectorAll('.source-btn').forEach(btn => {
                 btn.classList.remove('is-selected');
                 btn.setAttribute('aria-pressed', 'false');
             });
@@ -783,7 +725,7 @@
             shuffledItems.forEach((data, index) => {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'list-btn';
+                button.className = 'source-btn';
                 button.textContent = data.label.trim();
                 button.setAttribute('aria-pressed', 'false');
 

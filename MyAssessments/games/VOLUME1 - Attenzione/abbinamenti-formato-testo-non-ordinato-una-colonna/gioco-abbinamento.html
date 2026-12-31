@@ -19,70 +19,13 @@
     <style>
 
         .cool-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            padding: 12px 28px;
             font-size: 1.5rem;
             font-weight: 400;
-            color: var(--text);
-            background-color: #4f46e5;
-            border: 2px solid var(--border);
-            border-radius: 99px;
-            cursor: pointer;
-            box-shadow: var(--shadow-lg);
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(0);
-            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-            text-decoration: none;
         }
-
-        /* Il tasto Help si tiene premuto: evita menu contestuale, selezione e zoom al tocco lungo */
-        #reveal-btn {
-            touch-action: manipulation;
-            user-select: none;
-            -webkit-user-select: none;
-            -webkit-touch-callout: none;
-        }
-
-        /* Icona del pulsante Help: niente contorno ereditato, tratto più sottile */
-
-       #reveal-btn .fa {
-            font-size: 25px;
-            line-height: 1;
-            color: #ffffff;
-            --w: 1px; /* spessore del bordo */
-            text-shadow:
-                calc(var(--w) * -1) calc(var(--w) * -1) 0 #000,
-                0 calc(var(--w) * -1) 0 #000,
-                var(--w) calc(var(--w) * -1) 0 #000,
-                calc(var(--w) * -1) 0 0 #000,
-                var(--w) 0 0 #000,
-                calc(var(--w) * -1) var(--w) 0 #000,
-                0 var(--w) 0 #000,
-                var(--w) var(--w) 0 #000 !important;
-            -webkit-text-stroke: 0 !important;
-            filter: none !important;
-        }
-
-        /* L'icona resta ferma quando il pulsante è in hover, in focus o premuto */
-        #reveal-btn .fa,
-        #reveal-btn:hover .fa,
-        #reveal-btn:focus .fa,
-        #reveal-btn:active .fa,
-        #reveal-btn:hover #btn-icon,
-        #reveal-btn:hover .btn-icon,
-        #reveal-btn:hover i {
-            transform: none !important;
-            animation: none !important;
-            transition: none !important;
-        }
-
+    
     </style>
 
-<style>
+    <style>
 
         /* =========================================
            STILI DEL GIOCO (Simmetrici & Allineati)
@@ -92,6 +35,10 @@
             --split-gap: 12px; /* Spazio tra i due container principali */
             --cell-h: 52px;
         }
+
+    </style>
+
+    <style>
 
         /* Il contenitore principale del gioco ora è un Flexbox corretto */
         #game-area {
@@ -139,61 +86,6 @@
             min-width: 0;
         }
 
-        /* Stili generali bottoni e celle */
-        .list-btn,
-        .drop-cell {
-            font-family: inherit;
-            font-size: 1.15rem;
-            border: 2px solid var(--border);
-            border-radius: 12px;
-            color: var(--text);
-            cursor: pointer;
-            transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease,
-                        color 0.2s ease, opacity 0.3s ease;
-            text-shadow:
-                -1px -1px 0 #000,
-                 1px -1px 0 #000,
-                -1px  1px 0 #000,
-                 1px  1px 0 #000;
-        }
-
-        /* Pulsanti sorgente (testo centrato; altezza fissa come le celle di destra, così le colonne restano allineate) */
-        .list-btn {
-            height: var(--cell-h);
-            padding: 0 16px;
-            background: var(--default-btn);
-            text-align: center;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            box-sizing: border-box;
-            overflow: hidden;
-            line-height: 1.15;
-            flex-shrink: 0;
-        }
-
-        .list-btn:hover:not(:disabled):not(.placed) {
-            border-color: var(--grid-btn-hovered-border-color);
-            background: var(--grid-btn-hovered);
-            color: var(--grid-btn-hovered-text);
-            transform: translateY(-2px);
-        }
-
-        /* Elemento scelto, in attesa di essere abbinato */
-        .list-btn.is-selected {
-            border-color: #ffffff;
-            background: var(--grid-btn-hovered);
-            color: var(--grid-btn-hovered-text);
-        }
-
-        /* Elemento già abbinato correttamente */
-        .list-btn.placed {
-            opacity: 0.35;
-            cursor: default;
-            transform: none;
-        }
-
         /* Intestazione di colonna: solo testo */
         .col-head {
             margin: 0;
@@ -214,7 +106,27 @@
                  1px  1px 0 #000;
         }
 
-        .drop-cell {
+    </style>
+
+    <style>
+
+        .drop-btn {
+            font-family: inherit;
+            font-size: 1.15rem;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            color: var(--text);
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease,
+                        color 0.2s ease, opacity 0.3s ease;
+            text-shadow:
+                -1px -1px 0 #000,
+                 1px -1px 0 #000,
+                -1px  1px 0 #000,
+                 1px  1px 0 #000;
+        }
+
+        .drop-btn {
             padding: 0 10px;
             background: var(--summary-background, rgba(0, 0, 0, 0.25));
             cursor: pointer;
@@ -224,12 +136,12 @@
             line-height: 1.15;
         }
 
-        .drop-cell:hover:not(:disabled):not(.filled) {
+        .drop-btn:hover:not(:disabled):not(.filled) {
             border-color: var(--grid-btn-hovered-border-color);
         }
 
         /* Cella abbinata correttamente */
-        .drop-cell.filled {
+        .drop-btn.filled {
             background: var(--grid-btn-selected);
             color: var(--grid-btn-selected-color);
             border-color: var(--grid-btn-selected-border-color);
@@ -237,7 +149,7 @@
         }
 
         /* Evidenziazione dell'aiuto (solo finché si tiene premuto il tasto) */
-        .drop-cell.help-preview {
+        .drop-btn.help-preview {
             background: var(--grid-btn-selected);
             color: var(--grid-btn-selected-color);
             border-color: var(--grid-btn-selected-border-color);
@@ -245,21 +157,16 @@
         }
 
         /* Scelta sbagliata */
-        .drop-cell.error {
-            animation: gameShake 0.4s ease;
+        .drop-btn.error {
+            animation: buttonErrorShake 0.4s ease;
             border-color: var(--grid-btn-wrong-border-color);
             background-color: var(--grid-btn-wrong);
             color: var(--grid-btn-wrong-text);
         }
 
-        @keyframes gameShake {
-            0%   { transform: translateX(0); }
-            20%  { transform: translateX(-8px); }
-            40%  { transform: translateX(8px); }
-            60%  { transform: translateX(-6px); }
-            80%  { transform: translateX(6px); }
-            100% { transform: translateX(0); }
-        }
+    </style>
+
+    <style>
 
         button:disabled {
             cursor: default;
@@ -279,7 +186,7 @@
 
         @media (max-width: 700px) {
             #game-area { flex-direction: column; align-items: stretch; }
-            .list-btn, .drop-cell { font-size: 1rem; }
+            .source-btn, .drop-btn { font-size: 1rem; }
         }
 
         /* ===== Layout compatto ===== */
@@ -289,7 +196,7 @@
         /* Anche sul telefono le colonne restano affiancate */
         @media (max-width: 700px) {
             #game-area { flex-direction: row; align-items: flex-start; }
-            .list-btn, .drop-cell { padding: 0 6px; font-size: 0.85rem; }
+            .source-btn, .drop-btn { padding: 0 6px; font-size: 0.85rem; }
         }
 
 </style>
@@ -619,7 +526,7 @@
             isGameCompleted = true;
             stopElapsedTimer();
 
-            document.querySelectorAll('.list-btn, .drop-cell').forEach(btn => {
+            document.querySelectorAll('.source-btn, .drop-btn').forEach(btn => {
                 btn.disabled = true;
             });
 
@@ -666,7 +573,7 @@
         }
 
         function deselectAllItems() {
-            const allButtons = document.querySelectorAll('.list-btn');
+            const allButtons = document.querySelectorAll('.source-btn');
             allButtons.forEach(btn => {
                 btn.classList.remove('is-selected');
                 btn.setAttribute('aria-pressed', 'false');
@@ -751,7 +658,7 @@
             shuffledSource.forEach((itemObj) => {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'list-btn';
+                button.className = 'source-btn';
                 button.textContent = itemObj.label;
                 button.setAttribute('aria-pressed', 'false');
 
@@ -766,7 +673,7 @@
             shuffledTargets.forEach((targetObj) => {
                 const cell = document.createElement('button');
                 cell.type = 'button';
-                cell.className = 'drop-cell';
+                cell.className = 'drop-btn';
                 cell.dataset.answer = targetObj.answer; // risposta usata per la verifica e per l'aiuto
                 cell.setAttribute('aria-label', `Opzione: ${targetObj.answer}`);
                 cell.textContent = targetObj.answer;
@@ -797,7 +704,7 @@
             if (Date.now() - roundStartedAt < DOUBLE_CLICK_GUARD_MS) return;
 
             const available = currentRoundItems.filter(item => !item.placed);
-            const emptyCells = Array.from(rightDropGrid.querySelectorAll('.drop-cell:not(.filled)'));
+            const emptyCells = Array.from(rightDropGrid.querySelectorAll('.drop-btn:not(.filled)'));
             const previews = [];
 
             // Ogni etichetta viene usata una sola volta, anche se ci sono risposte duplicate
