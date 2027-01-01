@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Costruisci la parola</title>
+<script src="../../js/checkmark.js"></script>
+<script src="../../js/celebrazion.js"></script>
+<script src="../../js/sound.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<style>
+    /* Tema condiviso (solo le regole usate da questo gioco) */
+    :root {
+        --body-background: #2a113d; --game-area-background: #4a1d6e; --summary-background: #553d94;
+        --accent: #ff9800; --accent-3: #10b981; --correct: #ffffff; --wrong: #ef4444;
+        --text: #ffffff; --text-dim: #a0a0a0; --border: #000000;
+        --progress-bar-fill-start: #6366f1; --progress-bar-fill-end: #a855f7;
+        --grid-btn-selected: #10b981; --grid-btn-selected-border-color: #ffffff;
+        --grid-btn-hovered: #6366f1; --grid-btn-hovered-text: #ffffff; --grid-btn-hovered-border-color: #ffffff;
+        --grid-btn-wrong: #ef44440d; --grid-btn-wrong-text: #ef4444; --grid-btn-wrong-border-color: #ef4444;
+        --grid-btn-help: #10b981; --grid-btn-help-text: #ffffff; --grid-btn-help-border-color: #ffffff;
+        --default-btn: #7931b4;
+        --shadow-sm: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -2px rgba(0,0,0,0.05);
+        --shadow-md: 0 10px 25px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.08);
+        --shadow-lg: 0 20px 35px -5px rgba(99,102,241,0.15);
+    }
+    * { box-sizing: border-box; }
+    body {
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background: radial-gradient(circle at center, rgba(99,102,241,0.06), transparent 40%),
+                    radial-gradient(circle at center, rgba(6,182,212,0.06), transparent 40%),
+                    var(--body-background);
+        color: var(--text); margin: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        opacity: 0; transition: opacity 0.2s ease-in;
+    }
+    body.loaded { opacity: 1; }
+    h1, h2 { margin: 0 0 10px; letter-spacing: -0.5px; color: var(--accent); text-align: center; }
+    h2 { font-size: 1rem; font-weight: 400;
+         text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 4px 8px rgba(0,0,0,0.5); }
+    h1, #progress-title { font-size: 2.3rem; font-weight: 800;
+         text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 4px 8px rgba(0,0,0,0.5); }
+    #game-stats, #instruction-banner {
+        margin: 0 0 14px; display: flex; justify-content: center; align-items: center; gap: 24px;
+        font-size: 1.05rem; font-weight: 500; color: var(--text-dim); background: var(--game-area-background);
+        padding: 10px 20px; border-radius: 99px; box-shadow: var(--shadow-sm); border: 2px solid var(--border);
+        font-variant-numeric: tabular-nums; text-align: center;
+    }
+    #game-stats { flex-wrap: wrap; }
+    #game-stats strong { color: var(--text); font-weight: 700; }
+    #game-area {
+        width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px; display: flex;
+        align-items: center; justify-content: center; border-radius: 20px;
+        background: var(--game-area-background); border: 2px solid var(--border); box-shadow: var(--shadow-md);
+    }
+    .progress-bar-container {
+        width: 100%; max-width: 1100px; height: 12px; margin-bottom: 16px; overflow: hidden;
+        background: var(--game-area-background); border: 2px solid var(--border); border-radius: 99px;
+    }
+    .progress-bar-fill {
+        height: 100%; width: 0; border-radius: 99px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+        background: linear-gradient(135deg, var(--progress-bar-fill-start), var(--progress-bar-fill-end));
+    }
+    .controls {
+        margin-bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 12px;
+        width: 100%; max-width: 1100px; flex-wrap: wrap; min-height: 52px;
+    }
+    @keyframes buttonErrorShake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-10px); } 40% { transform: translateX(10px); }
+        60% { transform: translateX(-8px); } 80% { transform: translateX(8px); }
+    }
+    .cool-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 28px;
+        font-size: 1.5rem; font-weight: 400; color: var(--text); background-color: #4f46e5;
+        border: 2px solid var(--border); border-radius: 99px; cursor: pointer; box-shadow: var(--shadow-lg);
+        transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
+        user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+    }
+    .cool-btn .btn-text { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 1px 1px rgba(0,0,0,0.5); }
+    .cool-btn i { font-size: 1.1rem; -webkit-text-stroke: 1px currentColor; transition: transform 0.25s ease; }
+    .cool-btn:hover { transform: translateY(-2px); background-color: var(--accent-3); }
+    .cool-btn:hover i { transform: translateX(3px); }
+    .cool-btn:active { transform: translateY(1px); }
+    .cool-btn:disabled { pointer-events: none; }
+    #reveal-btn .fa {
+        font-size: 25px; line-height: 1; color: #ffffff;
+        text-shadow: -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000, -1px 0 0 #000,
+                     1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000 !important;
+        -webkit-text-stroke: 0 !important; transform: none !important; transition: none !important;
+    }
+    #reveal-btn * { pointer-events: none; }
+    .source-btn {
+        font-family: inherit; border: 2px solid var(--border); border-radius: 12px; color: var(--text);
+        cursor: pointer; height: var(--cell-h); padding: 0 16px; background: var(--default-btn);
+        display: flex; align-items: center; justify-content: center; line-height: 1.15; flex-shrink: 0;
+        transition: background 0.3s ease, border-color 0.3s ease, transform 0.3s ease, opacity 0.4s ease;
+        text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+    }
+    .source-btn.placed { opacity: 0.35; cursor: default; }
+    @media (hover: hover) {
+        .source-btn:hover:not(:disabled):not(.placed) {
+            border-color: var(--grid-btn-hovered-border-color); background: var(--grid-btn-hovered);
+            color: var(--grid-btn-hovered-text); transform: translateY(-4px); box-shadow: var(--shadow-md);
+        }
+    }
+    #summary-screen {
+        display: none; width: 100%; max-width: 650px; background: var(--game-area-background);
+        border: 1px solid var(--border); border-radius: 20px; padding: 36px; text-align: center; box-shadow: var(--shadow-lg);
+    }
+    #summary-screen h2 { margin-top: 0; color: var(--correct); font-size: 2rem; }
+    .summary-table { width: 100%; margin: 24px 0; border-collapse: collapse; }
+    .summary-table th, .summary-table td { padding: 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    .summary-table th { color: var(--text-dim); font-size: 0.9rem; font-weight: 600; text-transform: uppercase; }
+    .summary-totals {
+        margin-top: 20px; padding: 18px; background: var(--summary-background); border-radius: 14px;
+        display: flex; justify-content: space-around; font-weight: 600;
+    }
+    .summary-totals strong { color: var(--accent); }
+    @media (max-width: 700px) {
+        h1, #progress-title { font-size: 1.9rem; }
+        #game-stats { gap: 12px; font-size: 0.95rem; padding: 9px 14px; }
+        #instruction-banner { border-radius: 18px; font-size: 0.95rem; padding: 12px 16px; }
+        #game-area { padding: 16px; }
+    }
+</style>
+
+<style>
+    #game-area { --cell-h: 70px; flex-direction: column; gap: 12px; padding: 12px; }
+    #game-area, #picture { transition: opacity 0.3s ease; }
+    .fade-out { opacity: 0; }
+    #picture { height: 200px; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; }
+    #picture img { max-width: 100%; max-height: 200px; border-radius: 16px; }
+    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+    .slot, .row .source-btn { min-width: 90px; font-size: 1.8rem; letter-spacing: 1px; }
+    .row .source-btn { width: auto; }
+    .slot {
+        height: var(--cell-h); padding: 0 16px; display: flex; align-items: center; justify-content: center;
+        border: 3px solid #ffffff; border-radius: 14px;
+    }
+    .slot.filled { border: 2px solid var(--grid-btn-selected-border-color); background: var(--grid-btn-selected); }
+    .slot.help { border: 2px solid var(--grid-btn-help-border-color); background: var(--grid-btn-help); color: var(--grid-btn-help-text); }
+    .row .source-btn.bad {
+        border-color: var(--grid-btn-wrong-border-color) !important;
+        background: var(--grid-btn-wrong) !important;
+        color: var(--grid-btn-wrong-text) !important;
+        animation: buttonErrorShake 0.45s ease;
+    }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .row-ok { color: var(--accent-3); }
+    .row-ko { color: var(--wrong); }
+    body { height: 100vh; height: 100dvh; min-height: 0; padding: 8px; overflow: hidden; }
+    #fit { width: 100%; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+    #reveal-btn:hover, #reveal-btn:active { transform: none; }
+    #reveal-btn:hover { transform: translateY(-2px); }
+</style>
+</head>
+<body>
+<div id="fit">
+
+<h1 id="game-title">Costruisci la parola</h1>
+
+<div id="game-stats">
+    <span>Round: <strong id="round-value">-</strong></span>
+    <span>Tempo: <strong id="time-value">0s</strong></span>
+    <span>Tentativi: <strong id="moves-value">0</strong></span>
+    <span>Aiuti: <strong id="helps-value">0</strong></span>
+</div>
+
+<div id="instruction-banner">Tocca le sillabe nell'ordine giusto. Tieni premuto Aiuto per vedere dove vanno.</div>
+
+<div class="controls" id="action-controls">
+    <button id="reveal-btn" class="cool-btn" disabled>
+        <i id="btn-icon" class="fa fa-lightbulb-o"></i><span class="btn-text">Clicca qui per avere un aiuto!</span>
+    </button>
+</div>
+
+<div id="picture"></div>
+
+<div id="game-area">
+    <button id="listen-btn" class="cool-btn" disabled>
+        <i class="fa fa-volume-up"></i><span class="btn-text">Ascolta</span>
+    </button>
+    <div id="slots" class="row"></div>
+    <div id="syllables" class="row"></div>
+</div>
+
+<h2 id="progress-title">Progresso</h2>
+<div class="progress-bar-container"><div id="progress-bar-fill" class="progress-bar-fill"></div></div>
+
+<div id="summary-screen">
+    <h2>Hai completato tutto! 🎉</h2>
+    <p>Ecco il riepilogo delle tue prestazioni:</p>
+    <table class="summary-table">
+        <thead><tr><th>Parola</th><th>Tempo</th><th>Tentativi</th><th>Aiuti</th><th>Punti</th></tr></thead>
+        <tbody id="summary-tbody"></tbody>
+    </table>
+    <div class="summary-totals" id="summary-totals"></div>
+</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const SAMPLE_AUDIO = '';              // <-- put the sample path here
+    const DEFAULT_JSON = 'parole.json';
+
+    const $ = id => document.getElementById(id);
+    const revealBtn = $('reveal-btn'), listenBtn = $('listen-btn'), area = $('game-area');
+    const slotsEl = $('slots'), syllablesEl = $('syllables');
+
+    let words = [], results = [], round = 0, next = 0;
+    let seconds = 0, moves = 0, helps = 0, timer = null;
+    let mode = 'help', locked = true, helping = false, pressWasHelp = false;
+    let audio = null;
+
+    const play = name => { if (typeof safePlay === 'function') safePlay(name); };
+
+    function shuffle(a) {
+        const arr = [...a];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        node.className = className;
+        node.textContent = text;
+        return node;
+    }
+
+    // Larghezza dell'area = la parola più lunga del gioco
+    function fitArea() {
+        const row = el('div', 'row', '');
+        row.style.cssText = 'position:absolute; visibility:hidden; flex-wrap:nowrap; width:max-content';
+        area.appendChild(row);
+        const widest = Math.max(...words.map(word => {
+            row.replaceChildren(...word.syllables.map(s => el('div', 'slot', s)));
+            return row.offsetWidth;
+        }), listenBtn.offsetWidth);
+        row.remove();
+        const css = getComputedStyle(area);
+        const extra = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+            .reduce((total, key) => total + parseFloat(css[key]), 0);
+        area.style.width = `min(100%, ${Math.ceil(widest + extra)}px)`;
+    }
+
+    function updateStats() {
+        $('round-value').textContent = `${round + 1} / ${words.length}`;
+        $('time-value').textContent = seconds + 's';
+        $('moves-value').textContent = moves;
+        $('helps-value').textContent = helps;
+    }
+
+    function setButtonState(state) {
+        mode = state;
+        const [icon, text] = {
+            help: ['fa-lightbulb-o', 'Clicca qui per avere un aiuto!'],
+            next: ['fa-arrow-right', 'Prossimo round'],
+            done: ['fa-check', 'Fatto']
+        }[state];
+        $('btn-icon').className = 'fa ' + icon;
+        revealBtn.querySelector('.btn-text').textContent = text;
+    }
+
+    function stopAudio() {
+        if (audio) audio.pause();
+        audio = null;
+    }
+
+    function loadRound(index) {
+        round = index;
+        next = seconds = moves = helps = 0;
+        const word = words[round];
+
+        stopAudio();
+        listenBtn.disabled = !(word.audio || SAMPLE_AUDIO);
+
+        const img = document.createElement('img');
+        img.alt = '';
+        img.onerror = () => console.warn('Immagine non trovata:', word.image);
+        img.src = word.image;
+        $('picture').replaceChildren(img);
+
+        slotsEl.replaceChildren(...word.syllables.map(() => el('div', 'slot', '')));
+
+        let mixed = shuffle(word.syllables);
+        const solved = () => mixed.join('|') === word.syllables.join('|');
+        if (new Set(word.syllables).size > 1) while (solved()) mixed = shuffle(word.syllables);
+
+        syllablesEl.replaceChildren(...mixed.map(syllable => {
+            const btn = el('button', 'source-btn', syllable);
+            btn.addEventListener('click', () => tap(btn, syllable));
+            return btn;
+        }));
+
+        setButtonState('help');
+        revealBtn.disabled = false;
+        locked = false;
+        updateStats();
+        clearInterval(timer);
+        timer = setInterval(() => { seconds++; updateStats(); }, 1000);
+    }
+
+    function tap(btn, syllable) {
+        if (locked) return;
+        hideHelp();
+        moves++;
+        updateStats();
+
+        if (syllable !== words[round].syllables[next]) {
+            play('error');
+            btn.classList.remove('bad');
+            void btn.offsetWidth;        // restarts the shake
+            btn.classList.add('bad');
+            setTimeout(() => btn.classList.remove('bad'), 600);
+            return;
+        }
+
+        const slot = slotsEl.children[next++];
+        slot.textContent = syllable;
+        slot.classList.add('filled');
+        btn.classList.add('placed');
+        btn.disabled = true;
+        if (typeof Checkmark !== 'undefined') Checkmark.show({ element: slot, size: 48, rise: 70, duration: 1600 });
+
+        if (next === words[round].syllables.length) completeRound();
+        else play('correct');
+    }
+
+    function completeRound() {
+        locked = true;
+        clearInterval(timer);
+        const wrong = moves - words[round].syllables.length;
+        results.push({
+            seconds, moves, helps,
+            clean: wrong === 0 && helps === 0,
+            score: Math.max(0, 100 - wrong * 5 - helps * 10)
+        });
+        $('progress-bar-fill').style.width = (results.length / words.length * 100) + '%';
+        play('next_round');
+
+        const last = round === words.length - 1;
+        setButtonState(last ? 'done' : 'next');
+        if (last && typeof Confetti !== 'undefined') {
+            play('wow');
+            Confetti.burst({ origin: { x: 0.5, y: 0.5 }, angle: 90, spread: 60, count: 120 });
+        }
+    }
+
+    function showHelp() {
+        if (mode !== 'help' || locked || helping) return;
+        helping = true;
+        helps++;
+        updateStats();
+        play('help');
+        [...slotsEl.children].slice(next).forEach((slot, i) => {
+            slot.textContent = words[round].syllables[next + i];
+            slot.classList.add('help');
+        });
+    }
+
+    function hideHelp() {
+        if (!helping) return;
+        helping = false;
+        slotsEl.querySelectorAll('.help').forEach(slot => {
+            slot.textContent = '';
+            slot.classList.remove('help');
+        });
+    }
+
+    function startPress() {
+        pressWasHelp = mode === 'help';
+        showHelp();
+    }
+
+    revealBtn.addEventListener('pointerdown', e => { if (e.button === 0) startPress(); });
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']
+        .forEach(type => revealBtn.addEventListener(type, hideHelp));
+    revealBtn.addEventListener('contextmenu', e => e.preventDefault());
+    revealBtn.addEventListener('keydown', e => {
+        if (e.key !== ' ' && e.key !== 'Enter') return;
+        if (e.repeat) e.preventDefault();
+        else startPress();
+    });
+
+    revealBtn.addEventListener('click', () => {
+        if (pressWasHelp) { pressWasHelp = false; return; }
+        if (mode === 'done') showSummary();
+        else if (mode === 'next') {
+            revealBtn.disabled = true;
+            const faded = [area, $('picture')];
+            faded.forEach(node => node.classList.add('fade-out'));
+            setTimeout(() => { loadRound(round + 1); faded.forEach(node => node.classList.remove('fade-out')); }, 300);
+        }
+    });
+
+    listenBtn.addEventListener('click', () => {
+        stopAudio();
+        audio = new Audio(words[round].audio || SAMPLE_AUDIO);
+        audio.play().catch(err => console.warn('Audio non riprodotto:', err));
+    });
+
+    function showSummary() {
+        stopAudio();
+        ['game-title', 'game-stats', 'instruction-banner', 'action-controls', 'picture', 'game-area', 'progress-title']
+            .forEach(id => $(id).style.display = 'none');
+        document.querySelector('.progress-bar-container').style.display = 'none';
+
+        results.forEach((r, i) => {
+            const row = document.createElement('tr');
+            row.appendChild(el('td', r.clean ? 'row-ok' : 'row-ko', `Parola ${i + 1}`));
+            [r.seconds + 's', r.moves, r.helps, r.score].forEach(v => row.appendChild(el('td', '', v)));
+            $('summary-tbody').appendChild(row);
+        });
+
+        const sum = key => results.reduce((total, r) => total + r[key], 0);
+        [['Tempo', sum('seconds') + 's'], ['Tentativi', sum('moves')], ['Aiuti', sum('helps')],
+         ['Punteggio', Math.round(sum('score') / results.length) + ' / 100']]
+            .forEach(([label, value]) => {
+                const item = el('div', '', label + ': ');
+                item.appendChild(el('strong', '', value));
+                $('summary-totals').appendChild(item);
+            });
+        $('summary-screen').style.display = 'block';
+    }
+
+    // Riduce tutta la pagina quando è più alta della finestra
+    const fit = $('fit');
+    function scaleToWindow() {
+        const scale = Math.min(1, (window.innerHeight - 16) / fit.offsetHeight);
+        fit.style.transform = scale < 1 ? `scale(${scale})` : '';
+    }
+    new ResizeObserver(scaleToWindow).observe(fit);
+    window.addEventListener('resize', scaleToWindow);
+
+    async function initGame() {
+        try {
+            const param = new URLSearchParams(location.search).get('json');
+            const safe = param && /^[\w\-./]+\.json$/i.test(param) &&
+                !param.includes('..') && !param.includes('//') && !param.startsWith('/');
+            const response = await fetch(safe ? param : DEFAULT_JSON);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            const valid = w => w && Array.isArray(w.syllables) && w.syllables.length > 1 &&
+                w.syllables.every(s => typeof s === 'string' && s.trim()) && typeof w.image === 'string' && w.image.trim();
+            const categories = data.categories.filter(c => c.words && c.words.some(valid));
+            if (!categories.length) throw new Error('Nessuna parola valida');
+            const category = categories[Math.floor(Math.random() * categories.length)];
+
+            if (data.title) document.title = $('game-title').textContent = data.title;
+            if (category.instruction) $('instruction-banner').textContent = category.instruction;
+
+            words = shuffle(category.words.filter(valid));
+            fitArea();
+            document.fonts.ready.then(fitArea);
+            loadRound(0);
+        } catch (err) {
+            console.error('Could not load game data:', err);
+            $('instruction-banner').textContent = 'Errore nel caricamento del gioco.';
+        }
+        document.body.classList.add('loaded');
+    }
+
+    initGame();
+});
+</script>
+</body>
+</html>
